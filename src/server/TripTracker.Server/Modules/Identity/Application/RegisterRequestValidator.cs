@@ -1,5 +1,4 @@
 using FluentValidation;
-using TripTracker.Identity.Domain;
 using TripTracker.SharedKernel.TripTracker.Core.Validation;
 using TripTracker.SharedKernel.TripTracker.Identity;
 using TripTracker.SharedKernel.TripTracker.SharedKernel;
@@ -26,9 +25,6 @@ internal sealed class RegisterRequestValidator : AbstractValidator<RegisterReque
             .NotEmpty().WithError(Errors.Validation.ValueIsRequired("Password"))
             .MaximumLength(PasswordMaxLength).WithError(Errors.Validation.ValueTooLong("Password", PasswordMaxLength));
 
-        RuleFor(r => r.DisplayName)
-            .NotEmpty().WithError(Errors.Validation.ValueIsRequired("DisplayName"))
-            .MaximumLength(AppUser.DisplayNameMaxLength)
-            .WithError(Errors.Validation.ValueTooLong("DisplayName", AppUser.DisplayNameMaxLength));
+        RuleFor(r => r.DisplayName).ValidDisplayName();
     }
 }

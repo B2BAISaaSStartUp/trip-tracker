@@ -55,6 +55,8 @@ internal sealed class IdentityTestBed : IDisposable
 
     public IUserManagement Users => _scope.ServiceProvider.GetRequiredService<IUserManagement>();
 
+    public IDisplayNameService DisplayNames => _scope.ServiceProvider.GetRequiredService<IDisplayNameService>();
+
     public UserManager<AppUser> Manager => _scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
 
     public ITokenService Tokens => _scope.ServiceProvider.GetRequiredService<ITokenService>();

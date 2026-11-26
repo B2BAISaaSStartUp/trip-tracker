@@ -40,6 +40,8 @@ internal sealed class AppUser : IdentityUser<Guid>
             CreatedAt = now,
         };
 
+    public void Rename(string displayName) => DisplayName = displayName;
+
     public void Block() => IsBlocked = true;
 
     public void Unblock() => IsBlocked = false;
