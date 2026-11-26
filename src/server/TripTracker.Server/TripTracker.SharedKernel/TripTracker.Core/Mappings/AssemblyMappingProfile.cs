@@ -3,7 +3,7 @@ using AutoMapper;
 
 namespace TripTracker.SharedKernel.TripTracker.Core.Mappings;
 
-public sealed class AssemblyMappingProfile : Profile
+public sealed class AssemblyMappingProfile : AutoMapper.Profile
 {
     public AssemblyMappingProfile()
     {
@@ -41,7 +41,7 @@ public sealed class AssemblyMappingProfile : Profile
                 name: "Mapping",
                 BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly,
                 binder: null,
-                types: new[] { typeof(Profile) },
+                types: new[] { typeof(AutoMapper.Profile) },
                 modifiers: null);
 
             var mapToIfaces = type.GetInterfaces()
