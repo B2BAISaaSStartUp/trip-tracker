@@ -25,6 +25,14 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TripTracker.Framework", "Tr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TripTracker.Api.Tests", "..\..\..\tests\TripTracker.Api.Tests\TripTracker.Api.Tests.csproj", "{D395CC09-6CEA-46A5-B752-CA0006886D05}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TripTracker.Tracking", "Modules\Tracking\TripTracker.Tracking.csproj", "{6843B174-54E8-4123-B0A4-125AD0C69580}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TripTracker.Tracking.Tests", "..\..\..\tests\TripTracker.Tracking.Tests\TripTracker.Tracking.Tests.csproj", "{AC0D54E6-3959-4925-A487-4083BBAB6A3C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TripTracker.Markers", "Modules\Markers\TripTracker.Markers.csproj", "{DF0E55DF-8ADA-4E31-9FE7-DE02FC4AE25B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TripTracker.Markers.Tests", "..\..\..\tests\TripTracker.Markers.Tests\TripTracker.Markers.Tests.csproj", "{35D980BB-E9D1-412D-A865-E4C9B7B08A35}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TripTracker.Profile", "Modules\Profile\TripTracker.Profile.csproj", "{923F0F20-B10F-454A-B0D3-C3BC21F3797A}"
 EndProject
 Global
@@ -77,6 +85,22 @@ Global
 		{D395CC09-6CEA-46A5-B752-CA0006886D05}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D395CC09-6CEA-46A5-B752-CA0006886D05}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{D395CC09-6CEA-46A5-B752-CA0006886D05}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6843B174-54E8-4123-B0A4-125AD0C69580}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6843B174-54E8-4123-B0A4-125AD0C69580}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6843B174-54E8-4123-B0A4-125AD0C69580}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6843B174-54E8-4123-B0A4-125AD0C69580}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AC0D54E6-3959-4925-A487-4083BBAB6A3C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AC0D54E6-3959-4925-A487-4083BBAB6A3C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AC0D54E6-3959-4925-A487-4083BBAB6A3C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AC0D54E6-3959-4925-A487-4083BBAB6A3C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DF0E55DF-8ADA-4E31-9FE7-DE02FC4AE25B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DF0E55DF-8ADA-4E31-9FE7-DE02FC4AE25B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DF0E55DF-8ADA-4E31-9FE7-DE02FC4AE25B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DF0E55DF-8ADA-4E31-9FE7-DE02FC4AE25B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{35D980BB-E9D1-412D-A865-E4C9B7B08A35}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{35D980BB-E9D1-412D-A865-E4C9B7B08A35}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{35D980BB-E9D1-412D-A865-E4C9B7B08A35}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{35D980BB-E9D1-412D-A865-E4C9B7B08A35}.Release|Any CPU.Build.0 = Release|Any CPU
 		{923F0F20-B10F-454A-B0D3-C3BC21F3797A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{923F0F20-B10F-454A-B0D3-C3BC21F3797A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{923F0F20-B10F-454A-B0D3-C3BC21F3797A}.Release|Any CPU.ActiveCfg = Release|Any CPU
