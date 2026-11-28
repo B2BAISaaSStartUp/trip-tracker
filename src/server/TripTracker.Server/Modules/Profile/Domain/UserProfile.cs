@@ -38,7 +38,7 @@ internal sealed class UserProfile
             return Errors.Validation.ValueIsRequired("UserId");
         }
 
-        var normalized = Normalize(bio);
+        var normalized = NormalizeBio(bio);
         var valid = CheckBio(normalized);
         if (valid.IsFailure)
         {
@@ -51,7 +51,7 @@ internal sealed class UserProfile
     /// <summary>Replaces the bio. A blank one removes it.</summary>
     public UnitResult<Error> ChangeBio(string? bio, DateTimeOffset now)
     {
-        var normalized = Normalize(bio);
+        var normalized = NormalizeBio(bio);
         var valid = CheckBio(normalized);
         if (valid.IsFailure)
         {
@@ -63,7 +63,8 @@ internal sealed class UserProfile
         return UnitResult.Success<Error>();
     }
 
-    private static string? Normalize(string? bio) => string.IsNullOrWhiteSpace(bio) ? null : bio.Trim();
+    /// <summary>The form in which a bio is checked and saved: trimmed, or <c>null</c> when blank.</summary>
+    public static string? NormalizeBio(string? bio) => string.IsNullOrWhiteSpace(bio) ? null : bio.Trim();
 
     private static UnitResult<Error> CheckBio(string? bio)
     {
@@ -72,7 +73,7 @@ internal sealed class UserProfile
             return Errors.Validation.ValueTooLong("Bio", BioMaxLength);
         }
 
-        if (!ProfileText.CanBeStored(bio))
+        if (!ProfileText.IsAllowedInBio(bio))
         {
             return ProfileErrors.InvalidCharacters("Bio");
         }

@@ -15,6 +15,9 @@ internal static class ProfileErrors
     public static Error AvatarNotFound() =>
         Error.NotFound("profile.avatar.not.found", "You have no avatar");
 
+    public static Error AvatarChangedConcurrently() =>
+        Error.Conflict("profile.avatar.changed.concurrently", "The avatar was changed at the same time; try again");
+
     public static Error AvatarRequired() =>
         Error.Validation("profile.avatar.required", "A file is required", "File");
 
