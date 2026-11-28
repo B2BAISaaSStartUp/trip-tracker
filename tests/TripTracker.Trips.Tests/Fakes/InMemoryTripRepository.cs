@@ -47,8 +47,6 @@ internal sealed class InMemoryTripRepository : ITripRepository
         return Task.CompletedTask;
     }
 
-    public Task SaveAsync(Trip trip, CancellationToken ct) => Task.CompletedTask;
-
     public Task<bool> TrySaveAsync(Trip trip, CancellationToken ct) => Task.FromResult(_trips.Contains(trip));
 
     public Task RemoveAsync(Trip trip, CancellationToken ct)

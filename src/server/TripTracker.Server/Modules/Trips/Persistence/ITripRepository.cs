@@ -19,9 +19,6 @@ internal interface ITripRepository
 
     Task AddAsync(Trip trip, CancellationToken ct);
 
-    /// <summary>Saves changes made to a trip returned by this repository.</summary>
-    Task SaveAsync(Trip trip, CancellationToken ct);
-
     /// <summary>
     /// Saves changes made to a trip returned by this repository. Returns <c>false</c> when the trip was deleted
     /// meanwhile.

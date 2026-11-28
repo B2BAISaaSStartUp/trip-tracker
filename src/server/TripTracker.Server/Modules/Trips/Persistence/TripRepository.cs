@@ -56,8 +56,6 @@ internal sealed class TripRepository : ITripRepository
         await _db.SaveChangesAsync(ct);
     }
 
-    public Task SaveAsync(Trip trip, CancellationToken ct) => _db.SaveChangesAsync(ct);
-
     public async Task<bool> TrySaveAsync(Trip trip, CancellationToken ct)
     {
         try
