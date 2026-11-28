@@ -31,8 +31,7 @@ internal sealed class TripModerationService : ITripModeration
             return hidden;
         }
 
-        await _repository.SaveAsync(trip, ct);
-        return UnitResult.Success<Error>();
+        return await SaveAsync(trip, ct);
     }
 
     public async Task<UnitResult<Error>> RestoreAsync(Guid tripId, CancellationToken ct)
@@ -44,7 +43,12 @@ internal sealed class TripModerationService : ITripModeration
         }
 
         trip.Restore(_clock.GetUtcNow());
-        await _repository.SaveAsync(trip, ct);
-        return UnitResult.Success<Error>();
+        return await SaveAsync(trip, ct);
     }
+
+    // The owner may delete the trip between the read above and this write. To the moderator it is then simply gone.
+    private async Task<UnitResult<Error>> SaveAsync(Trip trip, CancellationToken ct) =>
+        await _repository.TrySaveAsync(trip, ct)
+            ? UnitResult.Success<Error>()
+            : TripErrors.NotFound();
 }

@@ -1,7 +1,7 @@
 using CSharpFunctionalExtensions;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.AspNetCore.Identity;
 using TripTracker.Identity.Contracts;
 using TripTracker.Identity.Domain;
 using TripTracker.Identity.Persistence;
@@ -55,13 +55,19 @@ internal sealed class IdentityTestBed : IDisposable
 
     public IUserManagement Users => _scope.ServiceProvider.GetRequiredService<IUserManagement>();
 
-    public IDisplayNameService DisplayNames => _scope.ServiceProvider.GetRequiredService<IDisplayNameService>();
+    public IUserDirectory Directory => _scope.ServiceProvider.GetRequiredService<IUserDirectory>();
+
+    public IDisplayNameService DisplayNames=> _scope.ServiceProvider.GetRequiredService<IDisplayNameService>();
 
     public UserManager<AppUser> Manager => _scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
 
     public ITokenService Tokens => _scope.ServiceProvider.GetRequiredService<ITokenService>();
 
     public IServiceScopeFactory Scopes => _provider.GetRequiredService<IServiceScopeFactory>();
+
+    public IAccountStore Accounts => _scope.ServiceProvider.GetRequiredService<IAccountStore>();
+
+    public IRefreshTokenStore RefreshTokens => _scope.ServiceProvider.GetRequiredService<IRefreshTokenStore>();
 
     public Task<Result<AuthResponse, Error>> RegisterAsync(
         string email = Email,

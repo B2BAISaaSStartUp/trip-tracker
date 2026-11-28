@@ -28,6 +28,7 @@ public class ModuleBoundaryTests
             typeof(ITripService),
             typeof(ITripAccess),
             typeof(ITripModeration),
+            typeof(ITripModerationQuery),
             typeof(ITripDeletionHook),
             typeof(TripAccessKind),
             typeof(TripAccessRequest),

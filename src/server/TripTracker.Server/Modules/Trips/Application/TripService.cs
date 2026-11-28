@@ -110,8 +110,7 @@ internal sealed class TripService : ITripService
             return updated.Error;
         }
 
-        await _repository.SaveAsync(trip.Value, ct);
-        return trip.Value.ToDto(includeShareToken: true);
+        return await SaveAsync(trip.Value, ct);
     }
 
     public async Task<UnitResult<Error>> DeleteAsync(Guid tripId, CancellationToken ct)
@@ -131,8 +130,10 @@ internal sealed class TripService : ITripService
             }
         }
 
-        await _repository.RemoveAsync(trip.Value, ct);
-        return UnitResult.Success<Error>();
+        // Another request may have deleted the trip since it was read, for example after a second click on Delete.
+        return await _repository.TryRemoveAsync(trip.Value, ct)
+            ? UnitResult.Success<Error>()
+            : TripErrors.NotFound();
     }
 
     public async Task<Result<TripDto, Error>> ChangeAccessLevelAsync(
@@ -152,8 +153,7 @@ internal sealed class TripService : ITripService
         }
 
         trip.Value.ChangeAccessLevel(level, _clock.GetUtcNow());
-        await _repository.SaveAsync(trip.Value, ct);
-        return trip.Value.ToDto(includeShareToken: true);
+        return await SaveAsync(trip.Value, ct);
     }
 
     public async Task<Result<SharedTripDto, Error>> GetByShareTokenAsync(string shareToken, CancellationToken ct)
@@ -201,5 +201,16 @@ internal sealed class TripService : ITripService
         return trip;
     }
 
-    private bool IsOwner(Trip trip) => _currentUser.IsAuthenticated && _currentUser.UserId == trip.OwnerId;
+    // The trip may have been deleted since it was read, for example from another of the owner's devices.
+    private async Task<Result<TripDto, Error>> SaveAsync(Trip trip, CancellationToken ct)
+    {
+        if (!await _repository.TrySaveAsync(trip, ct))
+        {
+            return TripErrors.NotFound();
+        }
+
+        return trip.ToDto(includeShareToken: true);
+    }
+
+    private bool IsOwner(Trip trip) =>_currentUser.IsAuthenticated && _currentUser.UserId == trip.OwnerId;
 }

@@ -56,12 +56,27 @@ internal sealed class TripRepository : ITripRepository
         await _db.SaveChangesAsync(ct);
     }
 
-    public Task SaveAsync(Trip trip, CancellationToken ct) => _db.SaveChangesAsync(ct);
+    public Task<bool> TrySaveAsync(Trip trip, CancellationToken ct) => TryWriteAsync(trip, ct);
 
-    public async Task RemoveAsync(Trip trip, CancellationToken ct)
+    public Task<bool> TryRemoveAsync(Trip trip, CancellationToken ct)
     {
         _db.Trips.Remove(trip);
-        await _db.SaveChangesAsync(ct);
+        return TryWriteAsync(trip, ct);
+    }
+
+    private async Task<bool> TryWriteAsync(Trip trip, CancellationToken ct)
+    {
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Trips have no concurrency token, so a write that matches no row means that the row is gone.
+            _db.Entry(trip).State = EntityState.Detached;
+            return false;
+        }
     }
 
     private static string EscapeLikePattern(string value) =>

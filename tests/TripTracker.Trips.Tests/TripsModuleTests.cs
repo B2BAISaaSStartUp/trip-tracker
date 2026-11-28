@@ -28,7 +28,7 @@ public class TripsModuleTests
     }
 
     [Fact]
-    public void AddTripsModule_RegistersTheThreeContracts()
+    public void AddTripsModule_RegistersTheContracts()
     {
         var services = new ServiceCollection();
         services.AddSingleton<ICurrentUser>(new FakeCurrentUser());
@@ -40,5 +40,6 @@ public class TripsModuleTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<ITripService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<ITripAccess>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<ITripModeration>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<ITripModerationQuery>());
     }
 }

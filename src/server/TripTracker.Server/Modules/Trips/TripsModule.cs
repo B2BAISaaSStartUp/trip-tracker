@@ -34,6 +34,8 @@ public static class TripsModule
         services.AddScoped<ITripAccess, TripAccessService>();
         services.AddScoped<ITripService, TripService>();
         services.AddScoped<ITripModeration, TripModerationService>();
+        services.AddScoped<ITripModerationListing, TripModerationListing>();
+        services.AddScoped<ITripModerationQuery, TripModerationQueryService>();
 
         return services;
     }

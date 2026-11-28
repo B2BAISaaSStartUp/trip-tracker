@@ -102,8 +102,12 @@ public static class IdentityModule
         services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
 
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
+        services.AddScoped<IAccountStore, AccountStore>();
+        services.AddScoped<AccountCheckJwtBearerEvents>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserManagement, UserManagementService>();
+        services.AddScoped<IAccountListing, AccountListing>();
+        services.AddScoped<IUserDirectory, UserDirectoryService>();
         services.AddScoped<IDisplayNameService, DisplayNameService>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -111,6 +115,9 @@ public static class IdentityModule
             .Configure<IOptions<JwtOptions>>((bearer, jwtOptions) =>
             {
                 var settings = jwtOptions.Value;
+
+                // A correct signature is not enough: the account is checked too, with services of the current request.
+                bearer.EventsType = typeof(AccountCheckJwtBearerEvents);
 
                 // Keep claim names as issued ("sub", "role") instead of mapping them to the old WS-* URIs.
                 bearer.MapInboundClaims = false;

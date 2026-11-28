@@ -54,16 +54,13 @@ internal sealed class DisplayNameService : IDisplayNameService
             return user.ToDto();
         }
 
-        if (updated.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure)))
+        if (IdentityErrors.IsConcurrencyFailure(updated))
         {
             return await ResolveCollisionAsync(user.Id, name, ct);
         }
 
         return IdentityErrors.FromIdentityResult(updated);
     }
-
-    private static Error ChangedConcurrently() =>
-        Error.Conflict("auth.user.changed.concurrently", "The account was changed at the same time; try again");
 
     /// <summary>
     /// Another request wrote the account first. When it stored the requested name, as a repeated request does, the
@@ -78,6 +75,6 @@ internal sealed class DisplayNameService : IDisplayNameService
             return IdentityErrors.UserNotFound();
         }
 
-        return stored.DisplayName == name ? stored.ToDto() : ChangedConcurrently();
+        return stored.DisplayName == name ? stored.ToDto() : IdentityErrors.ChangedConcurrently();
     }
 }

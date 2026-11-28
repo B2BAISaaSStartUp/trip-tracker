@@ -20,6 +20,19 @@ internal static class TripMapping
             trip.CreatedAt,
             trip.UpdatedAt);
 
+    public static ModerationTripDto ToModerationDto(this Trip trip) =>
+        new(
+            trip.Id,
+            trip.OwnerId,
+            trip.Title.Value,
+            trip.Description,
+            trip.StartDate,
+            trip.EndDate,
+            trip.AccessLevel,
+            trip.IsHidden,
+            trip.CreatedAt,
+            trip.UpdatedAt);
+
     public static SharedTripDto ToSharedDto(this Trip trip) =>
         new(
             trip.Id,

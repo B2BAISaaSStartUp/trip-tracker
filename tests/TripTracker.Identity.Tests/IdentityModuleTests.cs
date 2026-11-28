@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using TripTracker.Identity.Application;
@@ -68,6 +69,7 @@ public class IdentityModuleTests
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IAuthService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IUserManagement>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IUserDirectory>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IDisplayNameService>());
     }
 
@@ -85,6 +87,43 @@ public class IdentityModuleTests
         Assert.True(bearer.TokenValidationParameters.ValidateIssuerSigningKey);
         Assert.Equal("role", bearer.TokenValidationParameters.RoleClaimType);
         Assert.False(bearer.MapInboundClaims);
+        Assert.Equal(typeof(AccountCheckJwtBearerEvents), bearer.EventsType);
+    }
+
+    private static async Task<RecordingLogger<BootstrapAdminService>> RunBootstrap(IdentityTestBed bed, string email)
+    {
+        var options = Options.Create(new BootstrapAdminOptions { Email = email, Password = "Passw0rd" });
+        var logger = new RecordingLogger<BootstrapAdminService>();
+        await new BootstrapAdminService(bed.Scopes, options, bed.Clock, logger).StartAsync(CancellationToken.None);
+        return logger;
+    }
+
+    [Theory]
+    [InlineData("taken@example.com")]
+    [InlineData("TAKEN@Example.com")]
+    public async Task BootstrapAdmin_WhenANormalAccountHasTheEmail_WarnsAndDoesNotPromoteIt(string configured)
+    {
+        using var bed = new IdentityTestBed();
+        await bed.RegisterAsync("taken@example.com");
+
+        var logger = await RunBootstrap(bed, configured);
+
+        var (level, message) = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Warning, level);
+        Assert.Contains("was not created", message);
+        Assert.DoesNotContain("Passw0rd", message);
+        Assert.Equal(RoleNames.USER, (await bed.Manager.FindByEmailAsync("taken@example.com"))!.Role);
+    }
+
+    [Fact]
+    public async Task BootstrapAdmin_WhenTheAdministratorAlreadyExists_SaysNothing()
+    {
+        using var bed = new IdentityTestBed();
+        await RunBootstrap(bed, "admin@example.com");
+
+        var secondStart = await RunBootstrap(bed, "admin@example.com");
+
+        Assert.Empty(secondStart.Entries);
     }
 
     [Fact]

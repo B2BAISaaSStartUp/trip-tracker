@@ -37,8 +37,17 @@ internal sealed class BootstrapAdminService : IHostedService
         using var scope = _scopes.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
 
-        if (await users.FindByEmailAsync(_options.Email) is not null)
+        var existing = await users.FindByEmailAsync(_options.Email);
+        if (existing is not null)
         {
+            // It is not promoted: registration does not prove that whoever took the e-mail owns it.
+            if (existing.Role != RoleNames.ADMIN)
+            {
+                _logger.LogWarning(
+                    "The bootstrap administrator {Email} was not created: an account with this e-mail already exists and is not an administrator.",
+                    existing.Email);
+            }
+
             return;
         }
 
