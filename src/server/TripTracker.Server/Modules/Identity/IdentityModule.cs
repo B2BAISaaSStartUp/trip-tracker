@@ -104,6 +104,7 @@ public static class IdentityModule
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserManagement, UserManagementService>();
+        services.AddScoped<IDisplayNameService, DisplayNameService>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)

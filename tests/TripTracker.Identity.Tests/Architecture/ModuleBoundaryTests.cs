@@ -27,6 +27,7 @@ public class ModuleBoundaryTests
         {
             typeof(IAuthService),
             typeof(IUserManagement),
+            typeof(IDisplayNameService),
             typeof(IdentityModule),
         };
 

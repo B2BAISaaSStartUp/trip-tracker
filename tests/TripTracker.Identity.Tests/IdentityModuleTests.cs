@@ -68,6 +68,7 @@ public class IdentityModuleTests
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IAuthService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IUserManagement>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IDisplayNameService>());
     }
 
     [Fact]
