@@ -66,5 +66,6 @@ public static class PhotosModule
         services.AddScoped<PhotoService>();
         services.AddScoped<IPhotoService>(provider => provider.GetRequiredService<PhotoService>());
         services.AddScoped<IPhotoTripCleanup>(provider => provider.GetRequiredService<PhotoService>());
+        services.AddScoped<IPhotoStorageUsage, PhotoStorageUsageService>();
     }
 }

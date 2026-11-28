@@ -81,6 +81,23 @@ public class PhotosDbContextTests
         Assert.Equal(2, await repository.CountForMarkerAsync(trip, marker, CancellationToken.None));
         Assert.Equal(600, await repository.SumSizeByOwnerAsync(owner, CancellationToken.None));
         Assert.Equal(0, await repository.SumSizeByOwnerAsync(Guid.NewGuid(), CancellationToken.None));
+        Assert.Equal(1000, await repository.SumSizeAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Repository_TotalSize_IsZeroWithoutPhotos_AndDoesNotOverflowAnInt()
+    {
+        var options = new DbContextOptionsBuilder<PhotosDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+
+        await using var db = new PhotosDbContext(options);
+        var repository = new PhotoRepository(db);
+
+        Assert.Equal(0, await repository.SumSizeAsync(CancellationToken.None));
+
+        await repository.AddAsync(NewPhoto(Guid.NewGuid(), null, Guid.NewGuid(), int.MaxValue), CancellationToken.None);
+        await repository.AddAsync(NewPhoto(Guid.NewGuid(), null, Guid.NewGuid(), int.MaxValue), CancellationToken.None);
+
+        Assert.Equal(2L * int.MaxValue, await repository.SumSizeAsync(CancellationToken.None));
     }
 
     [Fact]

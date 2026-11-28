@@ -33,6 +33,8 @@ internal sealed class InMemoryPhotoRepository : IPhotoRepository
     public Task<long> SumSizeByOwnerAsync(Guid ownerId, CancellationToken ct) =>
         Task.FromResult(_photos.Where(p => p.OwnerId == ownerId).Sum(p => p.SizeBytes));
 
+    public Task<long> SumSizeAsync(CancellationToken ct) => Task.FromResult(_photos.Sum(p => p.SizeBytes));
+
     public Task AddAsync(Photo photo, CancellationToken ct)
     {
         if (FailOnAdd)
