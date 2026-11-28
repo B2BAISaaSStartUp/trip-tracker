@@ -39,6 +39,13 @@ internal static class IdentityErrors
     public static Error AdminCannotBeBlocked() =>
         Error.Conflict("auth.admin.cannot.be.blocked", "An administrator account cannot be blocked");
 
+    public static Error ChangedConcurrently() =>
+        Error.Conflict("auth.user.changed.concurrently", "The account was changed at the same time; try again");
+
+    /// <summary>Tells whether an operation failed only because the account was written after it was read.</summary>
+    public static bool IsConcurrencyFailure(IdentityResult result) =>
+        result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure));
+
     /// <summary>Turns the first failure of an ASP.NET Core Identity operation into an <see cref="Error"/>.</summary>
     public static Error FromIdentityResult(IdentityResult result)
     {
