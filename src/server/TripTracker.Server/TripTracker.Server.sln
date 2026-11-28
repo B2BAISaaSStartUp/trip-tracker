@@ -37,6 +37,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TripTracker.Profile", "Modu
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TripTracker.Profile.Tests", "..\..\..\tests\TripTracker.Profile.Tests\TripTracker.Profile.Tests.csproj", "{9576FA67-2D9F-4DFB-8B9F-9CC2B831FE39}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TripTracker.Administration", "Modules\Administration\TripTracker.Administration.csproj", "{65C4769D-C623-41CE-94B1-A83C79B5D181}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TripTracker.Administration.Tests", "..\..\..\tests\TripTracker.Administration.Tests\TripTracker.Administration.Tests.csproj", "{5C349545-74C4-4029-87A5-BE9778A3CD6A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -111,6 +115,14 @@ Global
 		{9576FA67-2D9F-4DFB-8B9F-9CC2B831FE39}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{9576FA67-2D9F-4DFB-8B9F-9CC2B831FE39}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{9576FA67-2D9F-4DFB-8B9F-9CC2B831FE39}.Release|Any CPU.Build.0 = Release|Any CPU
+		{65C4769D-C623-41CE-94B1-A83C79B5D181}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{65C4769D-C623-41CE-94B1-A83C79B5D181}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{65C4769D-C623-41CE-94B1-A83C79B5D181}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{65C4769D-C623-41CE-94B1-A83C79B5D181}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5C349545-74C4-4029-87A5-BE9778A3CD6A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5C349545-74C4-4029-87A5-BE9778A3CD6A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5C349545-74C4-4029-87A5-BE9778A3CD6A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5C349545-74C4-4029-87A5-BE9778A3CD6A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
