@@ -1,5 +1,8 @@
 using System.IdentityModel.Tokens.Jwt;
 using CSharpFunctionalExtensions;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+using TripTracker.Identity.Contracts;
 using TripTracker.Identity.Domain;
 using TripTracker.Identity.Tests.Fakes;
 using TripTracker.SharedKernel.TripTracker.Identity;
@@ -152,6 +155,124 @@ public class DisplayNameServiceTests : IDisposable
         var result = await Rename(name);
 
         Assert.Equal(name, result.Value.DisplayName);
+    }
+
+    /// <summary>Reads the account as a new request would, past anything this test's scope has cached.</summary>
+    private async Task<AppUser?> Stored(Guid userId)
+    {
+        using var scope = _bed.Scopes.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>().FindByIdAsync(userId.ToString());
+    }
+
+    /// <summary>
+    /// Makes this scope read the account, then lets another request act. Whatever this scope writes next is based
+    /// on what it read before, which is how two overlapping requests collide.
+    /// </summary>
+    private async Task ReadThenLetAnotherRequest(Guid userId, Func<IServiceProvider, Task> otherRequest)
+    {
+        Assert.NotNull(await _bed.Manager.FindByIdAsync(userId.ToString()));
+        using var scope = _bed.Scopes.CreateScope();
+        await otherRequest(scope.ServiceProvider);
+    }
+
+    private static async Task RenameIn(IServiceProvider request, string name)
+    {
+        var result = await request.GetRequiredService<IDisplayNameService>().ChangeOwnAsync(name, CancellationToken.None);
+        Assert.True(result.IsSuccess);
+    }
+
+    [Theory]
+    [InlineData("Traveller")]
+    [InlineData("  Traveller  ")]
+    public async Task ChangeOwn_WithTheCurrentName_WritesNothing(string name)
+    {
+        var id = (await SignedInAccount()).User.Id;
+        var before = (await Stored(id))!.ConcurrencyStamp;
+
+        var result = await Rename(name);
+
+        Assert.Equal("Traveller", result.Value.DisplayName);
+        // Every write through ASP.NET Core Identity gives the account a new stamp.
+        Assert.Equal(before, (await Stored(id))!.ConcurrencyStamp);
+    }
+
+    [Fact]
+    public async Task ChangeOwn_OfOnlyTheLetterCase_IsSaved()
+    {
+        var id = (await SignedInAccount()).User.Id;
+
+        await Rename("traveller");
+
+        Assert.Equal("traveller", (await Stored(id))!.DisplayName);
+    }
+
+    [Fact]
+    public async Task ChangeOwn_WithTheCurrentName_DoesNotCollideWithAnotherWrite()
+    {
+        var id = (await SignedInAccount()).User.Id;
+        await ReadThenLetAnotherRequest(id, request =>
+            request.GetRequiredService<IUserManagement>().BlockAsync(id, CancellationToken.None));
+
+        var result = await Rename("Traveller");
+
+        Assert.True(result.IsSuccess);
+        Assert.True((await Stored(id))!.IsBlocked);
+    }
+
+    [Fact]
+    public async Task ChangeOwn_WhenAnotherRequestStoredTheSameNameFirst_Succeeds_WithoutWritingAgain()
+    {
+        var id = (await SignedInAccount()).User.Id;
+        await ReadThenLetAnotherRequest(id, request => RenameIn(request, "New Name"));
+        var afterTheOther = (await Stored(id))!.ConcurrencyStamp;
+
+        var result = await Rename("  New Name ");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("New Name", result.Value.DisplayName);
+        Assert.Equal(afterTheOther, (await Stored(id))!.ConcurrencyStamp);
+    }
+
+    [Fact]
+    public async Task ChangeOwn_WhenAnotherRequestStoredADifferentNameFirst_IsAConflict_AndKeepsThatName()
+    {
+        var id = (await SignedInAccount()).User.Id;
+        await ReadThenLetAnotherRequest(id, request => RenameIn(request, "Theirs"));
+
+        var result = await Rename("Mine");
+
+        ErrorAssert.Fails(result, ErrorType.CONFLICT, "auth.user.changed.concurrently");
+        Assert.Equal("Theirs", (await Stored(id))!.DisplayName);
+    }
+
+    [Fact]
+    public async Task ChangeOwn_WhenTheAccountWasWrittenForAnotherReason_IsAConflict()
+    {
+        var id = (await SignedInAccount()).User.Id;
+        await ReadThenLetAnotherRequest(id, request =>
+            request.GetRequiredService<IUserManagement>().BlockAsync(id, CancellationToken.None));
+
+        var result = await Rename("New Name");
+
+        ErrorAssert.Fails(result, ErrorType.CONFLICT, "auth.user.changed.concurrently");
+        var stored = (await Stored(id))!;
+        Assert.Equal("Traveller", stored.DisplayName);
+        Assert.True(stored.IsBlocked);
+    }
+
+    [Fact]
+    public async Task ChangeOwn_WhenTheAccountWasDeletedMeanwhile_IsNotFound()
+    {
+        var id = (await SignedInAccount()).User.Id;
+        await ReadThenLetAnotherRequest(id, async request =>
+        {
+            var users = request.GetRequiredService<UserManager<AppUser>>();
+            Assert.True((await users.DeleteAsync((await users.FindByIdAsync(id.ToString()))!)).Succeeded);
+        });
+
+        var result = await Rename("New Name");
+
+        ErrorAssert.Fails(result, ErrorType.NOT_FOUND, "auth.user.not.found");
     }
 
     [Fact]

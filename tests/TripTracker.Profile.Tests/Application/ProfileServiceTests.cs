@@ -164,6 +164,21 @@ public class ProfileServiceTests
     }
 
     [Fact]
+    public async Task Update_WhenTheNameWasChangedAtTheSameTime_PassesTheConflictOnUnchanged_AndKeepsTheOldBio()
+    {
+        await _bed.UpdateAsync("Ann", "Old bio");
+        var conflict = Error.Conflict("auth.user.changed.concurrently", "The account was changed at the same time; try again");
+        _bed.Account.RenameError = conflict;
+
+        var result = await _bed.UpdateAsync("Anna", "New bio");
+
+        // The same code, message and type, so the client gets exactly what the owner of the account reported.
+        Assert.Equal(conflict, result.Error);
+        Assert.Equal(ErrorType.CONFLICT, result.Error.Type);
+        Assert.Equal("Old bio", _bed.Repository.Profiles[_bed.Ann].Bio);
+    }
+
+    [Fact]
     public async Task Update_WhenTheAccountNoLongerExists_IsNotFound_AndStoresNothing()
     {
         _bed.Account.Names.Remove(_bed.Ann);
