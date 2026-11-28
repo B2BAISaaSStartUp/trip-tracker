@@ -1,9 +1,12 @@
+using TripTracker.Api.Adapters;
 using TripTracker.Api.Cors;
 using TripTracker.Api.Hooks;
 using TripTracker.Identity;
 using TripTracker.Markers;
 using TripTracker.Markers.Contracts;
 using TripTracker.Photos;
+using TripTracker.Profile;
+using TripTracker.Profile.Contracts;
 using TripTracker.SharedKernel.TripTracker.Core;
 using TripTracker.SharedKernel.TripTracker.Framework;
 using TripTracker.SharedKernel.TripTracker.Framework.EndpointResults;
@@ -31,7 +34,12 @@ builder.Services.AddIdentityModule(builder.Configuration);
 builder.Services.AddPhotosModule(builder.Configuration);
 builder.Services.AddTrackingModule(builder.Configuration);
 builder.Services.AddMarkersModule(builder.Configuration);
+builder.Services.AddProfileModule(builder.Configuration);
 builder.Services.AddWebClientCors(builder.Configuration);
+
+// The profile shows data that Identity and Trips own (FR-05). These adapters keep the modules independent.
+builder.Services.AddScoped<IProfileAccount, IdentityProfileAccount>();
+builder.Services.AddScoped<ITripCountSource, TripsTripCountSource>();
 
 // Deleting a trip also deletes its photos (FR-07).
 builder.Services.AddScoped<ITripDeletionHook, PhotoTripDeletionHook>();
