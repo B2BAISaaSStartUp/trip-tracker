@@ -119,6 +119,41 @@ public class DisplayNameServiceTests : IDisposable
         Assert.Equal("Traveller", current.Value.DisplayName);
     }
 
+    [Theory]
+    [InlineData("\0")]
+    [InlineData("New\0Name")]
+    [InlineData("New\nName")]
+    [InlineData("New\tName")]
+    [InlineData("New\u0007Name")]
+    [InlineData("New\u007FName")]
+    [InlineData("New\u009FName")]
+    [InlineData("New Name\r\n")]
+    public async Task ChangeOwn_WithAControlCharacter_IsAValidationError_AndKeepsTheOldName(string name)
+    {
+        await SignedInAccount();
+
+        var result = await Rename(name);
+
+        ErrorAssert.Fails(result, ErrorType.VALIDATION, "value.is.invalid");
+        Assert.Equal("DisplayName", result.Error.InvalidField);
+        var current = await _bed.Auth.GetCurrentUserAsync(CancellationToken.None);
+        Assert.Equal("Traveller", current.Value.DisplayName);
+    }
+
+    [Theory]
+    [InlineData("Дмитро Дикий")]
+    [InlineData("Zoë O'Brien-Núñez")]
+    [InlineData("山田 太郎")]
+    [InlineData("Ann \U0001F30D")]
+    public async Task ChangeOwn_WithOtherUnicodeText_Succeeds(string name)
+    {
+        await SignedInAccount();
+
+        var result = await Rename(name);
+
+        Assert.Equal(name, result.Value.DisplayName);
+    }
+
     [Fact]
     public async Task ChangeOwn_WhenSignedOut_IsUnauthorized()
     {

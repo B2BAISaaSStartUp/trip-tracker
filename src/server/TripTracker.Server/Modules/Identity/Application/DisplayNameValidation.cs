@@ -22,6 +22,10 @@ internal sealed class DisplayNameChangeValidator : AbstractValidator<DisplayName
 {
     public DisplayNameChangeValidator()
     {
-        RuleFor(c => c.DisplayName).ValidDisplayName();
+        // Only renaming checks this. The database cannot store NUL, and no control character belongs in a name.
+        RuleFor(c => c.DisplayName)
+            .ValidDisplayName()
+            .Must(name => name is null || !name.Any(char.IsControl))
+            .WithError(Errors.Validation.ValueIsInvalid("DisplayName", "must not contain control characters"));
     }
 }

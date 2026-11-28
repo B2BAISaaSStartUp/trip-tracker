@@ -8,7 +8,8 @@ namespace TripTracker.Identity.Contracts;
 public interface IDisplayNameService
 {
     /// <summary>
-    /// Renames the signed-in account and returns it. The name follows the same rules as at registration.
+    /// Renames the signed-in account and returns it. The name follows the same rules as at registration and, in
+    /// addition, must not contain control characters (including line breaks and tabs).
     /// An access token that was already issued keeps the old name until a new one is issued by a sign-in or a refresh.
     /// </summary>
     Task<Result<UserDto, Error>> ChangeOwnAsync(string displayName, CancellationToken ct);
