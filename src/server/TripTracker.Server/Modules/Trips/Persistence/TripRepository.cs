@@ -58,6 +58,21 @@ internal sealed class TripRepository : ITripRepository
 
     public Task SaveAsync(Trip trip, CancellationToken ct) => _db.SaveChangesAsync(ct);
 
+    public async Task<bool> TrySaveAsync(Trip trip, CancellationToken ct)
+    {
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Trips have no concurrency token, so an update that matches no row means that the row is gone.
+            _db.Entry(trip).State = EntityState.Detached;
+            return false;
+        }
+    }
+
     public async Task RemoveAsync(Trip trip, CancellationToken ct)
     {
         _db.Trips.Remove(trip);
