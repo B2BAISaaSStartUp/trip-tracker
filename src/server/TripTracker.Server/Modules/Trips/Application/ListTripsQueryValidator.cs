@@ -11,10 +11,16 @@ internal sealed class ListTripsQueryValidator : AbstractValidator<ListTripsQuery
     {
         RuleFor(q => q.Page)
             .GreaterThanOrEqualTo(1)
-            .WithError(Errors.Validation.ValueTooSmall("Page", 1));
+            .WithError(Errors.Validation.ValueTooSmall("Page", 1))
+            .LessThanOrEqualTo(ListTripsQuery.MaxPage)
+            .WithError(Errors.Validation.ValueTooLarge("Page", ListTripsQuery.MaxPage));
 
         RuleFor(q => q.PageSize)
             .InclusiveBetween(1, ListTripsQuery.MaxPageSize)
             .WithError(Errors.Validation.ValueIsInvalid("PageSize", $"must be between 1 and {ListTripsQuery.MaxPageSize}"));
+
+        RuleFor(q => q.Search)
+            .Must(search => search is null || !search.Contains('\0'))
+            .WithError(Errors.Validation.ValueIsInvalid("Search", "must not contain the NUL character"));
     }
 }
