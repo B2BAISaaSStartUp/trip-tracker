@@ -106,6 +106,8 @@ public static class IdentityModule
         services.AddScoped<AccountCheckJwtBearerEvents>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserManagement, UserManagementService>();
+        services.AddScoped<IAccountListing, AccountListing>();
+        services.AddScoped<IUserDirectory, UserDirectoryService>();
         services.AddScoped<IDisplayNameService, DisplayNameService>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
