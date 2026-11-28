@@ -27,6 +27,7 @@ public class ModuleBoundaryTests
         {
             typeof(IPhotoService),
             typeof(IPhotoTripCleanup),
+            typeof(IPhotoStorageUsage),
             typeof(PhotoUploadRequest),
             typeof(PhotoContent),
             typeof(PhotoVariant),

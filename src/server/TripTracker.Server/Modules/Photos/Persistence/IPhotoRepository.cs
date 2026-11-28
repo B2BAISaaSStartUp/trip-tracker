@@ -15,6 +15,9 @@ internal interface IPhotoRepository
     /// <summary>Total size in bytes of everything the user has uploaded.</summary>
     Task<long> SumSizeByOwnerAsync(Guid ownerId, CancellationToken ct);
 
+    /// <summary>Total recorded size in bytes of all photos.</summary>
+    Task<long> SumSizeAsync(CancellationToken ct);
+
     Task AddAsync(Photo photo, CancellationToken ct);
 
     /// <summary>Saves changes made to a photo returned by this repository.</summary>

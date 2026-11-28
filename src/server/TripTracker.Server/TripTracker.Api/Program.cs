@@ -1,3 +1,5 @@
+using TripTracker.Administration;
+using TripTracker.Administration.Contracts;
 using TripTracker.Api.Adapters;
 using TripTracker.Api.Cors;
 using TripTracker.Api.Hooks;
@@ -35,11 +37,15 @@ builder.Services.AddPhotosModule(builder.Configuration);
 builder.Services.AddTrackingModule(builder.Configuration);
 builder.Services.AddMarkersModule(builder.Configuration);
 builder.Services.AddProfileModule(builder.Configuration);
+builder.Services.AddAdministrationModule(builder.Configuration);
 builder.Services.AddWebClientCors(builder.Configuration);
 
 // The profile shows data that Identity and Trips own (FR-05). These adapters keep the modules independent.
 builder.Services.AddScoped<IProfileAccount, IdentityProfileAccount>();
 builder.Services.AddScoped<ITripCountSource, TripsTripCountSource>();
+
+// The admin statistics include storage that Photos knows about (FR-21).
+builder.Services.AddScoped<IStorageStatisticsSource, PhotosStorageStatisticsSource>();
 
 // Deleting a trip also deletes its photos (FR-07).
 builder.Services.AddScoped<ITripDeletionHook, PhotoTripDeletionHook>();

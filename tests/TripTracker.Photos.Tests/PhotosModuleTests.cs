@@ -75,6 +75,18 @@ public class PhotosModuleTests
     }
 
     [Fact]
+    public void AddPhotosModule_RegistersTheStorageUsageContract()
+    {
+        var services = new ServiceCollection();
+        services.AddPhotosModule(Config(ValidSettings()));
+
+        using var provider = services.BuildServiceProvider(validateScopes: true);
+        using var scope = provider.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IPhotoStorageUsage>());
+    }
+
+    [Fact]
     public void AddPhotosModule_UsesTheS3Store()
     {
         var services = new ServiceCollection();

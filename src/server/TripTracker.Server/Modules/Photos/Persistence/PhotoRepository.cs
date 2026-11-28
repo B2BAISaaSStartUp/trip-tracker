@@ -33,6 +33,8 @@ internal sealed class PhotoRepository : IPhotoRepository
     public Task<long> SumSizeByOwnerAsync(Guid ownerId, CancellationToken ct) =>
         _db.Photos.Where(p => p.OwnerId == ownerId).SumAsync(p => p.SizeBytes, ct);
 
+    public Task<long> SumSizeAsync(CancellationToken ct) => _db.Photos.SumAsync(p => p.SizeBytes, ct);
+
     public async Task AddAsync(Photo photo, CancellationToken ct)
     {
         _db.Photos.Add(photo);
