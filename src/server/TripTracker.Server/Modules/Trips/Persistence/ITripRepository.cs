@@ -25,5 +25,8 @@ internal interface ITripRepository
     /// </summary>
     Task<bool> TrySaveAsync(Trip trip, CancellationToken ct);
 
-    Task RemoveAsync(Trip trip, CancellationToken ct);
+    /// <summary>
+    /// Deletes a trip returned by this repository. Returns <c>false</c> when another request deleted it meanwhile.
+    /// </summary>
+    Task<bool> TryRemoveAsync(Trip trip, CancellationToken ct);
 }

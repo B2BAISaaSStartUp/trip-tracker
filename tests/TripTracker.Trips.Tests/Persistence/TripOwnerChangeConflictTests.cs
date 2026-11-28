@@ -36,7 +36,8 @@ public class TripOwnerChangeConflictTests
     {
         await using var db = new TripsDbContext(_options);
         var repository = new TripRepository(db);
-        await repository.RemoveAsync((await repository.GetByIdAsync(tripId, CancellationToken.None))!, CancellationToken.None);
+        var trip = (await repository.GetByIdAsync(tripId, CancellationToken.None))!;
+        Assert.True(await repository.TryRemoveAsync(trip, CancellationToken.None));
     }
 
     private TripService Service(TripRepository repository) =>

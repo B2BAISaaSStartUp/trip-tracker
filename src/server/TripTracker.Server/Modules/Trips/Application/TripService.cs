@@ -130,8 +130,10 @@ internal sealed class TripService : ITripService
             }
         }
 
-        await _repository.RemoveAsync(trip.Value, ct);
-        return UnitResult.Success<Error>();
+        // Another request may have deleted the trip since it was read, for example after a second click on Delete.
+        return await _repository.TryRemoveAsync(trip.Value, ct)
+            ? UnitResult.Success<Error>()
+            : TripErrors.NotFound();
     }
 
     public async Task<Result<TripDto, Error>> ChangeAccessLevelAsync(
