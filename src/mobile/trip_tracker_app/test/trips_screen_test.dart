@@ -1,0 +1,110 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:trip_tracker_app/core/api/api_client.dart';
+import 'package:trip_tracker_app/core/api/api_exception.dart';
+import 'package:trip_tracker_app/core/api/fake_api_client.dart';
+import 'package:trip_tracker_app/core/api/route_point.dart';
+import 'package:trip_tracker_app/core/api/trip.dart';
+import 'package:trip_tracker_app/core/api/trip_marker.dart';
+import 'package:trip_tracker_app/core/api/upload_result.dart';
+import 'package:trip_tracker_app/core/tracking/track_point.dart';
+import 'package:trip_tracker_app/features/trips/trips_screen.dart';
+import 'package:trip_tracker_app/theme/app_theme.dart';
+
+/// Fails the first [failures] calls, then returns [trips].
+class _FlakyApiClient implements ApiClient {
+  _FlakyApiClient({required this.failures, required this.trips});
+
+  int failures;
+  final List<Trip> trips;
+  int calls = 0;
+
+  @override
+  Future<List<Trip>> getMyTrips() async {
+    calls++;
+    if (failures > 0) {
+      failures--;
+      throw const ApiException('Cannot reach the server. Check the connection and try again.');
+    }
+
+    return trips;
+  }
+
+  @override
+  Future<List<RoutePoint>> getRoute(String tripId) async => const [];
+
+  @override
+  Future<List<TripMarker>> getMarkers(String tripId) async => const [];
+
+  @override
+  Future<UploadResult> uploadTrackPoints(String tripId, List<TrackPoint> points) =>
+      throw UnimplementedError();
+}
+
+Widget _host(ApiClient api, {void Function(Trip, int)? onTripSelected, bool isDemo = false}) => MaterialApp(
+      theme: AppTheme.dark(),
+      home: Scaffold(
+        body: TripsScreen(api: api, isDemo: isDemo, onTripSelected: onTripSelected ?? (_, _) {}),
+      ),
+    );
+
+void main() {
+  testWidgets('shows a card for every trip', (tester) async {
+    await tester.pumpWidget(_host(FakeApiClient(delay: Duration.zero)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Carpathians hike'), findsOneWidget);
+    expect(find.text('Lviv weekend'), findsOneWidget);
+    expect(find.text('Odesa by the sea'), findsOneWidget);
+    expect(find.text('12 Jul – 18 Jul 2026'), findsOneWidget);
+    expect(find.text('By link'), findsOneWidget);
+  });
+
+  testWidgets('shows the demo badge only in demo mode', (tester) async {
+    await tester.pumpWidget(_host(FakeApiClient(delay: Duration.zero), isDemo: true));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Demo data'), findsOneWidget);
+  });
+
+  testWidgets('shows an empty state when there are no trips', (tester) async {
+    await tester.pumpWidget(_host(FakeApiClient(trips: const [], delay: Duration.zero)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No trips yet'), findsOneWidget);
+  });
+
+  testWidgets('shows the error and loads again on Retry', (tester) async {
+    final api = _FlakyApiClient(failures: 1, trips: FakeApiClient.demoTrips);
+
+    await tester.pumpWidget(_host(api));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not load trips'), findsOneWidget);
+    expect(find.text('Cannot reach the server. Check the connection and try again.'), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(api.calls, 2);
+    expect(find.text('Carpathians hike'), findsOneWidget);
+  });
+
+  testWidgets('tapping a card selects that trip', (tester) async {
+    Trip? selected;
+    int? selectedIndex;
+    await tester.pumpWidget(_host(
+      FakeApiClient(delay: Duration.zero),
+      onTripSelected: (trip, index) {
+        selected = trip;
+        selectedIndex = index;
+      },
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Lviv weekend'));
+
+    expect(selected?.title, 'Lviv weekend');
+    expect(selectedIndex, 1);
+  });
+}
