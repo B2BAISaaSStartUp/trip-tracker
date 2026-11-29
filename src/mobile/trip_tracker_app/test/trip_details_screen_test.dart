@@ -72,7 +72,9 @@ void main() {
     await tester.pumpWidget(_host(_demoTrip(FakeApiClient.lvivId), onRecordOnMap: () => opened = true));
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(find.text('Record on map'), 200);
+    // Scrolls until the button is on screen; it is built earlier, below the 800x600 test window.
+    await tester.ensureVisible(find.text('Record on map'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Record on map'));
 
     expect(opened, isTrue);
