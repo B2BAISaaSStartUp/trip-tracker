@@ -114,4 +114,35 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Flutter: add a separate "mobile" job here when the Flutter project exists in src/mobile/trip_tracker_app.
+  mobile:
+    name: mobile
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: src/mobile/trip_tracker_app
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Show the Flutter version
+        run: flutter --version
+
+      # The SQLite buffer tests run on the desktop through sqflite_common_ffi, which needs the system library.
+      - name: Install SQLite
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
