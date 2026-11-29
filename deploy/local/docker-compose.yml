@@ -1,0 +1,54 @@
+# Local development infrastructure: PostgreSQL 16 + PostGIS and MinIO (S3 photo storage).
+# The API and web client are started separately with `dotnet run` (see README.md in this directory).
+#
+#   cp .env.example .env      # once; set passwords
+#   docker compose up -d
+#
+# Ports are published only on 127.0.0.1: the database and storage are not accessible from other computers on the network.
+
+name: trip-tracker
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgis/postgis:16-3.5}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-triptracker}
+      POSTGRES_USER: ${POSTGRES_USER:-triptracker}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # Mount as a file, not a directory: the PostGIS image places its own
+      # 10_postgis.sh script in /docker-entrypoint-initdb.d, which a directory mount would hide. Scripts run by name, so "20-" runs after it.
+      - ./postgres/init/20-schemas.sql:/docker-entrypoint-initdb.d/20-schemas.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  minio:
+    # The official minio/minio (Docker Hub) and quay.io/minio/minio images have been removed: MinIO Community Edition is now
+    # distributed only as source code. Therefore, the Chainguard image is used by default (its ENTRYPOINT is the minio binary).
+    # For alternatives (pgsty/silo or a custom build), see README.md and the MINIO_IMAGE variable.
+    image: ${MINIO_IMAGE:-cgr.dev/chainguard/minio:latest}
+    restart: unless-stopped
+    # The Chainguard image runs as user 65532; for the local volume, run as root to avoid changing permissions on /data.
+    user: "0:0"
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-triptracker}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Copy .env.example to .env and set MINIO_ROOT_PASSWORD (at least 8 characters)}
+    ports:
+      # 9000 - S3 API (Photos module only), 9001 - MinIO administrator web console.
+      - "127.0.0.1:${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio-data:/data
+
+volumes:
+  postgres-data:
+  minio-data:

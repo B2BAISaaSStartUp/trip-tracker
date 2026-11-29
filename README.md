@@ -33,8 +33,8 @@
 Потрібні інструменти: Git, .NET SDK 8, Flutter + Android Studio (мобільний клієнт), Docker (PostgreSQL + PostGIS, MinIO).
 
 1. Клонувати репозиторій: `git clone <url>`
-2. Запустити інфраструктуру: _TBD_
-3. Запустити сервер: _TBD_
+2. Запустити інфраструктуру (PostgreSQL + PostGIS, MinIO): `cd deploy/local && cp .env.example .env`, задати паролі в `.env`, `docker compose up -d`; докладніше в [deploy/local/README.md](deploy/local/README.md)
+3. Запустити сервер: `./api-secrets.sh` у `deploy/local` (один раз), потім `dotnet run --project src/server/TripTracker.Server/TripTracker.Api --launch-profile http`. Таблиці бази створюють міграції EF Core, яких у репозиторії ще немає
 4. Запустити веб-клієнт: _TBD_
 5. Запустити мобільний застосунок: _TBD_
 
