@@ -1,52 +1,280 @@
 # Трекер подорожей (Trip Tracker)
 
-> Статус: у розробці (ЛР4 — базова структура коду). Фінальний README збирає Дикий Д. М. (робота 20).
+[![CI](https://github.com/B2BAISaaSStartUp/trip-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/B2BAISaaSStartUp/trip-tracker/actions/workflows/ci.yml)
 
-Сервіс для запису маршрутів подорожей, позначок і фото на карті. Модульний моноліт на ASP.NET Core 8, мобільний клієнт на Flutter (Android), веб-клієнт на Blazor WebAssembly.
+Тут описано, що вміє TripTracker, як його запустити й перевірити та де шукати докладнішу документацію. README призначений для викладача та нових розробників.
+
+Станом на 01.12.2026.
+
+## Назва й опис
+
+**Трекер подорожей** зберігає історію подорожей із прив'язкою до карти: маршрут, позначки на місцях і фото з нотатками. Він призначений для мандрівників, а також для тих, кому вони надсилають посилання на подорож.
+
+**Статус:** у розробці — базова структура коду (лабораторна робота № 4). Серверна частина випереджає клієнти, жодну функціональну вимогу ще не виконано повністю. У репозиторії немає міграцій бази даних, тому після запуску з порожньою базою більшість функцій не працює.
+
+## Можливості MVP
+
+«API» означає, що можливість є на сервері, але екрана для неї в клієнтах немає.
+
+| Можливість | Вимоги | Де доступно |
+| --- | --- | --- |
+| Реєстрація, вхід і вихід | FR-01, FR-02 | API, веб-клієнт |
+| Вхід через Google (потрібне налаштування) | FR-04 | API |
+| Профіль: ім'я, опис, аватар, кількість подорожей | FR-05 (частково) | API |
+| Створення, зміна та видалення подорожі | FR-06, FR-07 | API |
+| Список власних подорожей | FR-08 | API (пошук і сортування); веб — 20 найновіших; мобільний — список із демо-даними |
+| Приймання точок маршруту без дублікатів | FR-11 (частково) | API; мобільний записує точку за натискання та надсилає вручну |
+| Маршрут і позначки на карті OpenStreetMap | FR-09 (частково) | Мобільний |
+| Створення, зміна та видалення позначок | FR-14 (частково), FR-15 | API |
+| Фото: завантаження, прив'язка до позначки, перегляд; координати з EXIF | FR-16, FR-17 (частково), FR-18 | API |
+| Рівні доступу та перегляд за посиланням | FR-19, FR-20 | API |
+| Блокування користувачів, приховування подорожей, статистика | FR-21 | API |
+| Веб-доступ до своїх даних | FR-22 (частково) | Веб — вхід і список подорожей |
+
+Ще не розпочато відновлення пароля (FR-03), ручну побудову маршруту (FR-10) та спільну карту всіх подорожей (FR-13).
+
+### Стан функціональних вимог
+
+Кількість FR із 22. «Потрібні» — вимоги, для яких потрібна ця частина системи. Рядок «Загалом» показує, чи працює вимога в усіх потрібних їй клієнтах.
+
+| Область | Потрібні | Виконано | Частково | Не розпочато |
+| --- | --- | --- | --- | --- |
+| Сервер | 21 | 13 | 4 | 4 |
+| Веб-клієнт | 12 | 2 | 2 | 8 |
+| Мобільний застосунок | 21 | 0 | 5 | 16 |
+| **Загалом** | 22 | 0 | 19 | 3 |
+
+Стани визначено за кодом, а не за роботою з реальними даними. Це кількість вимог, а не обсяг роботи. Правила підрахунку та стан кожної вимоги — у [трасуванні вимог](docs/requirements/traceability.md).
+
+## Архітектура
+
+Сервер — **модульний моноліт** на ASP.NET Core: один застосунок і сім модулів, кожен в окремому проєкті.
+
+| Модуль | Відповідає за |
+| --- | --- |
+| Identity | Облікові записи, токени, блокування |
+| Trips | Подорожі, рівні доступу, перевірку доступу |
+| Tracking | Точки маршруту |
+| Markers | Позначки |
+| Photos | Фото та їх метадані |
+| Profile | Профіль і статистику користувача |
+| Administration | Керування користувачами, модерацію, статистику системи |
+
+Клієнти — веб-клієнт на Blazor WebAssembly та застосунок на Flutter для Android — працюють із сервером через REST API.
+
+- [Огляд архітектури](docs/architecture/overview.md) — шари, залежності, шлях запиту, відповіді та помилки.
+- [Каталог модулів](docs/architecture/modules.md) — контракти, ендпоінти, стан і тести.
+- [Діаграми](docs/architecture/diagrams/README.md): [компоненти](docs/architecture/diagrams/README.md#діаграма-1-компоненти-системи), [залежності проєктів](docs/architecture/diagrams/README.md#діаграма-2-залежності-проєктів), [локальне розгортання](docs/architecture/diagrams/README.md#діаграма-3-локальне-розгортання).
+- [Архітектурні рішення (ADR)](docs/architecture/adr/README.md).
+
+## Технології
+
+| Частина | Стек |
+| --- | --- |
+| Сервер | C#, .NET 9, ASP.NET Core, Entity Framework Core 9 з Npgsql |
+| Автентифікація | ASP.NET Core Identity, JWT, Google.Apis.Auth |
+| Бібліотеки сервера | FluentValidation, CSharpFunctionalExtensions, SixLabors.ImageSharp, AWSSDK.S3 |
+| Веб-клієнт | Blazor WebAssembly (.NET 9), MudBlazor |
+| Мобільний застосунок | Flutter, Android 8.0+; `flutter_map`, `geolocator`, `sqflite`, `flutter_secure_storage`, `http` |
+| Дані | PostgreSQL 16 (образ із PostGIS 3.5), S3-сумісне сховище MinIO |
+| Тести | xUnit, EF Core InMemory, bUnit, `flutter_test` |
+| Інфраструктура | Docker Compose для локальної розробки, GitHub Actions |
 
 ## Структура репозиторію
 
 | Каталог | Вміст |
-|---|---|
-| `src/server/TripTracker.Api` | REST Endpoints: конвеєр запитів, контролери, конфігурація |
-| `src/server/TripTracker.SharedKernel` | Спільні DTO та тип результату операції |
-| `src/server/TripTracker.DataAccess` | Абстракція доступу до даних, базовий контекст EF Core |
-| `src/server/Modules/<Модуль>` | Бізнес-модулі: Identity, Trips, Tracking, Markers, Photos, Profile, Administration |
-| `src/mobile/trip_tracker_app` | Flutter-застосунок для Android |
-| `src/web/TripTracker.Web` | Веб-клієнт Blazor WebAssembly |
-| `tests/` | Модульні та архітектурні тести |
-| `docs/` | Архітектура, вимоги, тест-план, правила роботи з Git |
-| `deploy/local/` | Docker Compose для локальної розробки |
-| `.github/` | Шаблон PR, налаштування GitHub (CI — за потреби) |
+| --- | --- |
+| [src/server/TripTracker.Server](src/server/TripTracker.Server/) | Серверне рішення |
+| [TripTracker.Api](src/server/TripTracker.Server/TripTracker.Api/) | Точка входу: контролери, CORS, адаптери, хуки |
+| [TripTracker.Framework](src/server/TripTracker.Server/TripTracker.Framework/) | Спільний код ASP.NET Core |
+| [TripTracker.SharedKernel](src/server/TripTracker.Server/TripTracker.SharedKernel/) | DTO та базові типи для сервера й веб-клієнта |
+| [TripTracker.DataAccess](src/server/TripTracker.Server/TripTracker.DataAccess/) | Порожній проєкт для відкладеного спільного доступу до даних |
+| [Modules](src/server/TripTracker.Server/Modules/) | Сім бізнес-модулів |
+| [src/web](src/web/) | Рішення веб-клієнта та його тести |
+| [src/mobile/trip_tracker_app](src/mobile/trip_tracker_app/) | Застосунок на Flutter і його тести |
+| [tests](tests/) | Тести серверних модулів та Api |
+| [docs](docs/README.md) | Документація |
+| [deploy/local](deploy/local/) | Docker Compose для локальної розробки |
+| [.github](.github/) | CI та шаблон pull request |
 
-## Робота з репозиторієм (коротко)
+## Вимоги до середовища та запуск
 
-- Гілка на кожну роботу: `<тип>/TT-<номер>-<опис>`, типи: `feature`, `fix`, `test`, `docs`, `ci`, `chore`.
-- Коміти: `TT-<номер> <що зроблено>` — англійською, до 72 символів.
-- Прямі коміти в `main` заборонені: зміни потрапляють туди лише через Pull Request з код-рев'ю і ≥ 1 схваленням.
-- Злиті гілки не видаляємо до оцінювання ЛР4.
+### Інструменти
 
-## Запуск
+| Для чого | Потрібно |
+| --- | --- |
+| Усе | Git |
+| Сервер і веб-клієнт | .NET SDK 9 (перевірено з 9.0.321) |
+| Інфраструктура | Docker із Compose (перевірено з Docker 29.9.3 та Compose 5.7.1) |
+| Скрипт налаштувань | bash; у Windows — Git Bash |
+| Мобільний застосунок | Flutter SDK (stable, Dart 3.14 або новіший), Android Studio з Android SDK та емулятором Android 8.0 (API 26) або новішим; у Windows — увімкнений «Режим розробника» |
 
-> Розділ буде заповнено після створення каркаса рішення (робота 2) і клієнтів.
+Типово потрібні вільні порти 5432, 9000, 9001, 5183 та 5200.
 
-Потрібні інструменти: Git, .NET SDK 8, Flutter + Android Studio (мобільний клієнт), Docker (PostgreSQL + PostGIS, MinIO).
+Отримайте код:
 
-1. Клонувати репозиторій: `git clone <url>`
-2. Запустити інфраструктуру (PostgreSQL + PostGIS, MinIO): `cd deploy/local && cp .env.example .env`, задати паролі в `.env`, `docker compose up -d`; докладніше в [deploy/local/README.md](deploy/local/README.md)
-3. Запустити сервер: `./api-secrets.sh` у `deploy/local` (один раз), потім `dotnet run --project src/server/TripTracker.Server/TripTracker.Api --launch-profile http`. Таблиці бази створюють міграції EF Core, яких у репозиторії ще немає
-4. Запустити веб-клієнт: _TBD_
-5. Запустити мобільний застосунок: _TBD_
+```bash
+git clone https://github.com/B2BAISaaSStartUp/trip-tracker.git
+cd trip-tracker
+```
+
+### Крок 1. Інфраструктура
+
+```bash
+cd deploy/local
+cp .env.example .env
+```
+
+Відкрийте `.env` і задайте власні `POSTGRES_PASSWORD` та `MINIO_ROOT_PASSWORD` (для MinIO — щонайменше 8 символів; без `;`, `=`, `'`, `"` і пробілів). Потім запустіть PostgreSQL і MinIO:
+
+```bash
+docker compose up -d
+docker compose ps
+```
+
+Служба `postgres` має стати `healthy`, а `minio` — `running`. Інші команди й типові проблеми описано в [інструкції локального середовища](deploy/local/README.md).
+
+### Крок 2. Сервер
+
+У тому самому терміналі, в `deploy/local`, збережіть налаштування в `dotnet user-secrets`. У Windows запускайте скрипт із Git Bash: у WSL він [не працює з кінцями рядків CRLF](deploy/local/README.md#скрипт-зупиняється-на-set-pipefail). Сервер запускайте в тому самому середовищі, що й скрипт.
+
+```bash
+./api-secrets.sh
+cd ../..
+dotnet run --project src/server/TripTracker.Server/TripTracker.Api --launch-profile http
+```
+
+API слухає `http://localhost:5183`. Перевірте його в іншому терміналі:
+
+```bash
+curl -i http://localhost:5183/openapi/v1.json
+curl -i http://localhost:5183/api/trips
+```
+
+Перший запит повертає 200 з описом OpenAPI, другий — 401, бо немає токена. Ендпоінта `/health` і Swagger UI немає.
+
+> **Міграцій немає.** Compose створює лише схеми, а не таблиці. Тому запити, яким потрібна база, завершуються помилкою: наприклад, реєстрація повертає 500.
+
+### Крок 3. Веб-клієнт
+
+В окремому терміналі з кореня репозиторію:
+
+```bash
+dotnet run --project src/web/TripTracker.Web
+```
+
+Відкрийте `http://localhost:5200`. Веб-клієнт звертається до `http://localhost:5183`, тому API запускайте з профілем `http`. Доки немає таблиць, реєстрація та вхід не працюють.
+
+### Крок 4. Мобільний застосунок
+
+Запустіть емулятор Android, а потім з кореня репозиторію:
+
+```bash
+cd src/mobile/trip_tracker_app
+flutter pub get
+flutter run
+```
+
+Типово застосунок показує **демо-дані** й не потребує сервера. Щоб звертатися до API на цьому самому комп'ютері з емулятора (`http://10.0.2.2:5183`):
+
+```bash
+flutter run --dart-define=USE_FAKE_API=false
+```
+
+У застосунку ще немає входу, тому подорожі зі справжнього API він не покаже. Іншу адресу задає `--dart-define=API_BASE_URL=...`; API з профілем `http` слухає лише `localhost`. Докладніше — в [README застосунку](src/mobile/trip_tracker_app/README.md).
+
+### Ключі конфігурації
+
+`api-secrets.sh` задає все потрібне для локального запуску. Без нього ті самі ключі задають через `dotnet user-secrets` або змінні середовища, де `:` замінюють на `__`. Без обов'язкового ключа API не запускається. Значення секретів у репозиторій ніколи не додаються.
+
+| Ключ | Обов'язковий | Значення |
+| --- | --- | --- |
+| `ConnectionStrings:Identity`, `Trips`, `Tracking`, `Markers`, `Photos`, `Profile` | Так, усі шість | Наприклад, `Host=localhost;Port=5432;Database=triptracker;Username=triptracker;Password=YOUR_DB_PASSWORD`; можуть вказувати на одну базу |
+| `Identity:Jwt:SigningKey` | Так | Випадковий секрет, щонайменше 32 байти |
+| `Photos:Storage:AccessKey`, `Photos:Storage:SecretKey` | Так | Дані доступу MinIO |
+| `Photos:Storage:Endpoint`, `Photos:Storage:Bucket` | Ні | Типово `http://localhost:9000` та `trip-tracker-photos` |
+| `Cors:AllowedOrigins` (список) | Ні | Джерела веб-клієнтів `http(s)://host[:port]` без `*` і скісної риски в кінці. Порожній список не дозволяє жодного. У Development дозволено `http://localhost:5200` та `https://localhost:7200`; у production вказуйте лише HTTPS. Змінна середовища першого елемента — `Cors__AllowedOrigins__0` |
+| `Identity:BootstrapAdmin:Email`, `Identity:BootstrapAdmin:Password` | Ні | Створюють адміністратора під час запуску. Не задавайте, доки немає таблиць Identity |
+| `Identity:Google:ClientIds` (список) | Ні | Ідентифікатори клієнтів Google; без них вхід через Google вимкнено |
+
+Адресу API для веб-клієнта задає `Api:BaseUrl` у [wwwroot/appsettings.json](src/web/TripTracker.Web/wwwroot/appsettings.json).
 
 ## Тести
 
-_TBD_ — команди запуску тестів .NET і Flutter.
+З кореня репозиторію; база даних і Docker для тестів не потрібні:
+
+```bash
+dotnet test src/server/TripTracker.Server/TripTracker.Server.sln
+dotnet test src/web/TripTracker.Web.sln
+```
+
+Мобільний застосунок:
+
+```bash
+cd src/mobile/trip_tracker_app
+flutter pub get
+flutter analyze
+flutter test
+```
+
+Щоб переглянути покриття .NET, зберіть дані вбудованим збирачем і побудуйте звіти ReportGenerator (з кореня репозиторію):
+
+```bash
+dotnet test src/server/TripTracker.Server/TripTracker.Server.sln --collect "Code Coverage;Format=cobertura" --results-directory TestResults/server
+dotnet test src/web/TripTracker.Web.sln --collect "Code Coverage;Format=cobertura" --results-directory TestResults/web
+dotnet tool install dotnet-reportgenerator-globaltool --tool-path TestResults/tools
+./TestResults/tools/reportgenerator "-reports:TestResults/server/**/*.cobertura.xml" "-targetdir:TestResults/report-server" "-reporttypes:Html;TextSummary" "-assemblyfilters:+TripTracker.*;-TripTracker.*.Tests"
+./TestResults/tools/reportgenerator "-reports:TestResults/web/**/*.cobertura.xml" "-targetdir:TestResults/report-web" "-reporttypes:Html;TextSummary" "-assemblyfilters:+TripTracker.Web"
+```
+
+Відкрийте `index.html` або `Summary.txt` у `TestResults/report-server` чи `TestResults/report-web`. Вимірювання 01.12.2026: покриття рядків серверного коду — 78,7% (ціль NFR-19 — 70%), веб-клієнта — 80,4%. Контролери Auth, Trips, фото, маршруту й позначок та хуки Api тестами не покрито.
+
+[CI](.github/workflows/ci.yml) збирає й тестує сервер і веб-клієнт, а для мобільного застосунку виконує аналіз і тести; покриття не збирає. Докладніше — у [тест-плані](docs/testing/test-plan.md).
+
+## Відомі обмеження
+
+Обмеження визначено за кодом; не всі з них відтворювали під час запуску.
+
+| Область | Обмеження |
+| --- | --- |
+| База даних | Міграцій EF Core немає: нова база не має таблиць, тому більшість ендпоінтів не працює |
+| Експлуатація | Немає `/health` і Swagger UI; є лише опис OpenAPI в середовищі Development |
+| Профіль (FR-05) | Країн і кілометрів немає, клієнти не мають екранів профілю |
+| Позначки (FR-14) | Немає дати відвідування; категорії відрізняються від вимоги й містять `Transport` |
+| Модерація (FR-21) | Скарг немає: адміністратор приховує публічні подорожі з власної ініціативи; адмін-панелі немає |
+| Токени | Після розблокування ще дійсний старий access-токен знову приймається |
+| Залежність від Identity | Кожен запит із дійсним токеном читає базу Identity; без неї не працюють навіть анонімні ендпоінти, якщо запит містить токен |
+| Фото | Ідентифікатор позначки не перевіряється під час завантаження та призначення |
+| Помилки | Клієнт іноді отримує текст винятку, наприклад повідомлення бази даних |
+| Символ NUL | У пошті та імені під час реєстрації, пошті під час входу, назвах і описах подорожей та позначок його не відхиляють, тому замість 400 очікується 500 |
+| Одночасне видалення | Два одночасні запити на видалення подорожі з даними можуть дати 500 |
+| Мобільний застосунок | Типово демо-дані; немає входу та фонового запису; точки записуються й синхронізуються вручну |
+| Мобільна синхронізація | Sync завжди надсилає 500 найстаріших точок; одна недійсна точка відхиляє весь пакет і блокує пізніші, доки лишається недійсною |
+| Веб-клієнт | Лише перші 20 подорожей, без карт, сторінки подорожі, перегляду за посиланням та адмін-панелі |
+
+## Робота з репозиторієм
+
+- Гілка на кожну роботу: `<тип>/TT-<номер>-<опис>`; типи `feature`, `fix`, `test`, `docs`, `ci`, `chore`.
+- Коміти: `TT-<номер> <що зроблено>`, англійською, до 72 символів.
+- `TT-<номер>` — порядковий номер роботи в репозиторії, а не ключ задачі Jira.
+- `main` захищено: потрібні pull request, щонайменше одне схвалення та успішні обов'язкові перевірки CI; дозволено лише merge commit.
+
+Докладніше: [робота з Git](docs/process/git-workflow.md), [чекліст рев'ю](docs/process/review-checklist.md), [визначення готовності](docs/process/definition-of-done.md), [відстеження задач](docs/process/task-tracking.md).
 
 ## Команда
 
-| Учасник | Зона відповідальності | Модулі |
-|---|---|---|
-| Коломієць М. О. | Каркас серверного рішення, SharedKernel, REST API | Trips |
-| Рудика М. М. | Доступ до даних, CI, локальне середовище (Docker) | Identity, Photos |
-| Хижняк А. С. | Репозиторій, тестові проєкти й архітектурні тести, мобільний клієнт (Flutter), тест-план | Tracking, Markers |
-| Дикий Д. М. | Веб-клієнт (Blazor), документація, README | Profile, Administration |
+Стовпець «Роль за табл. 3.2» показує **план** з інструкції до лабораторної роботи № 4: номери робіт з її таблиці 3.1 та призначені модулі. Фактичний розподіл відрізняється від плану; його наведено в останньому стовпці.
+
+| Учасник | GitHub | Роль за табл. 3.2 (план) | Фактичний внесок |
+| --- | --- | --- | --- |
+| Коломієць М. О. | `robert779` | Роботи 1, 2, 3, 5, 12; головний рецензент і власник репозиторію; модуль Trips | Спільне ядро сервера: початкові SharedKernel, серверний код ASP.NET Core та каркас Api |
+| Рудика М. М. | `KavunSvizhyi` | Роботи 4, 6, 7, 13, 14; модулі Identity та Photos | Локальний Docker Compose; модулі Identity та Photos |
+| Хижняк А. С. | `ggixiy` | Роботи 8, 9, 15, 16, 18; модулі Tracking і Markers | Початкова структура репозиторію; застосунок на Flutter; модулі Tracking і Markers; завдання `mobile` у CI |
+| Дикий Д. М. | `AgerageKPIEnjoyer` | Роботи 10, 11, 17, 19, 20; модулі Profile та Administration | Модулі Trips, Profile та Administration; веб-клієнт; CORS; відокремлення Framework; завдання `server` і `web` у CI; надійність блокування облікових записів і модерації; документація |
+
+Тести модулів і клієнтів їхні автори писали разом із кодом.
+
+## Посилання
+
+- [Дошка Jira](https://trip-tracker-ip41.atlassian.net/jira/software/projects/TT/boards/1) — беклог лабораторної роботи № 3; поточну роботу відстежують у pull request.
+- [Документація](docs/README.md).
