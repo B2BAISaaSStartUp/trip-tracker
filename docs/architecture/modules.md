@@ -1,0 +1,236 @@
+# Каталог модулів
+
+Цей каталог описує сім бізнес-модулів сервера: призначення, публічні контракти, відповідального, стан, ендпоінти й тести. Він потрібен тим, хто шукає, де реалізовано певну функцію або що в ній ще не готово.
+
+Станом на 01.12.2026.
+
+## Зведення
+
+Відповідальний — автор основної реалізації модуля. Кількість тестів — це кількість тестових методів (`[Fact]` і `[Theory]`) у коді, а не результат запуску.
+
+| Модуль | Призначення | Відповідальний | Стан сервера | Тестових методів |
+| --- | --- | --- | --- | --- |
+| [Identity](#identity) | Облікові записи та вхід | Рудика М. М. | Працює; відновлення пароля немає | 110 |
+| [Trips](#trips) | Подорожі та доступ до них | Дикий Д. М. | Реалізовано заплановані операції з подорожами | 85 |
+| [Tracking](#tracking) | Точки маршруту | Хижняк А. С. | Частково: завершення запису — заготовка | 32 |
+| [Markers](#markers) | Позначки на карті | Хижняк А. С. | Частково відносно FR-14 | 28 |
+| [Photos](#photos) | Фото подорожі | Рудика М. М. | Працює з обмеженнями | 80 |
+| [Profile](#profile) | Профіль користувача | Дикий Д. М. | Частково відносно FR-05 | 77 |
+| [Administration](#administration) | Адміністрування | Дикий Д. М. | Лише серверна частина | 19 |
+
+Доопрацювання надійності блокування облікових записів в Identity та модерації подорожей у Trips виконав Дикий Д. М. Спільне ядро сервера (початкові SharedKernel і код ASP.NET Core) — Коломієць М. О.
+
+Крім тестів модулів, є [тести Api](../../tests/TripTracker.Api.Tests/) (41 тестовий метод): адаптери, контролери Admin і Profile та конфігурація CORS.
+
+Коли клієнти не згадано, у них немає екранів для функцій модуля.
+
+## Позначення в таблицях ендпоінтів
+
+| Доступ | Значення |
+| --- | --- |
+| анонім | Токен не потрібен; доступ до даних подорожі все одно перевіряється |
+| увійшов | Потрібен дійсний access-токен |
+| ADMIN | Потрібен токен користувача з роллю `ADMIN` |
+
+## Identity
+
+Реєстрація, вхід за паролем і через Google, видача та оновлення токенів, блокування, пошук і підрахунок користувачів, зміна власного імені.
+
+- **Код:** [Modules/Identity](../../src/server/TripTracker.Server/Modules/Identity/).
+- **Публічні контракти:** `IAuthService`, `IUserManagement`, `IUserDirectory`, `IDisplayNameService`.
+- **Клас реєстрації:** `IdentityModule`.
+- **Схема БД:** `identity`.
+- **Контролер:** [AuthController](../../src/server/TripTracker.Server/TripTracker.Api/Controllers/AuthController.cs).
+
+| Метод і шлях | Доступ | Дія |
+| --- | --- | --- |
+| `POST /api/auth/register` | анонім | Реєстрація та вхід |
+| `POST /api/auth/login` | анонім | Вхід за поштою та паролем |
+| `POST /api/auth/google` | анонім | Вхід за Google ID-токеном |
+| `POST /api/auth/refresh` | анонім | Обмін refresh-токена на нову пару токенів |
+| `POST /api/auth/logout` | анонім | Відкликання переданого refresh-токена |
+| `GET /api/auth/me` | увійшов | Поточний користувач |
+
+**Стан і обмеження:**
+
+- пароль: щонайменше 8 символів, одна мала латинська літера й одна цифра;
+- після 5 невдалих спроб входу обліковий запис тимчасово блокується на 15 хвилин;
+- access-токен типово діє 60 хвилин, refresh-токен — 30 днів і замінюється під час кожного оновлення;
+- вхід через Google працює лише з налаштованими `Identity:Google:ClientIds`; клієнти його не використовують;
+- першого адміністратора можна створити під час запуску через `Identity:BootstrapAdmin:*`;
+- відновлення пароля (FR-03) не реалізовано;
+- веб-клієнт має реєстрацію, вхід і вихід, але під час виходу не викликає `POST /api/auth/logout` і не використовує refresh-токени;
+- мобільний застосунок не має екрана входу.
+
+**Тести:** [TripTracker.Identity.Tests](../../tests/TripTracker.Identity.Tests/) — `AuthServiceTests`, `BlockReliabilityTests`, `DisplayNameServiceTests`, `UserDirectoryTests`, `UserManagementTests`, `IdentityStoreDbContextTests`, `AccountCheckTests`, `TokenServiceTests`, `IdentityModuleTests`, `ModuleBoundaryTests`.
+
+## Trips
+
+Створення, перегляд, зміна, видалення та список подорожей; рівні доступу; посилання для перегляду; приховування модератором. Модуль також відповідає за перевірку доступу до подорожі.
+
+- **Код:** [Modules/Trips](../../src/server/TripTracker.Server/Modules/Trips/).
+- **Публічні контракти:** `ITripService`, `ITripAccess`, `ITripModeration`, `ITripModerationQuery`, `ITripDeletionHook`, `TripAccessRequest`, `TripAccessKind`.
+- **Клас реєстрації:** `TripsModule`.
+- **Схема БД:** `trips`.
+- **Контролер:** [TripsController](../../src/server/TripTracker.Server/TripTracker.Api/Controllers/TripsController.cs).
+
+| Метод і шлях | Доступ | Дія |
+| --- | --- | --- |
+| `POST /api/trips` | увійшов | Створити подорож |
+| `GET /api/trips` | увійшов | Власні подорожі: пошук за назвою, сортування за датою початку, сторінки |
+| `GET /api/trips/{id}` | увійшов | Власна або видима чужа подорож |
+| `PUT /api/trips/{id}` | увійшов | Змінити подорож (власник) |
+| `DELETE /api/trips/{id}` | увійшов | Видалити подорож разом із фото, маршрутом і позначками (власник) |
+| `PUT /api/trips/{id}/access-level` | увійшов | Рівень доступу `Private`, `ByLink` або `Public` (власник) |
+| `GET /api/trips/shared/{shareToken}` | анонім | Перегляд подорожі за посиланням |
+
+**Стан і обмеження:**
+
+- назва — до 200 символів, опис — до 4000; дата кінця не раніше дати початку;
+- токен посилання бачить лише власник; зміна рівня доступу не змінює токен;
+- приховати можна лише публічну подорож; вона лишається прихованою, навіть якщо власник потім змінить рівень доступу;
+- підтвердження перед видаленням має забезпечувати клієнт, а екранів видалення в клієнтах немає;
+- веб-клієнт показує лише першу сторінку списку (20 найновіших за датою початку), без пошуку та вибору сортування.
+
+**Тести:** [TripTracker.Trips.Tests](../../tests/TripTracker.Trips.Tests/) — `TripServiceTests`, `TripAccessTests`, `TripListValidationTests`, `TripModerationTests`, `TripModerationQueryTests`, `TripTests`, `TripsDbContextTests`, `TripDeleteConflictTests`, `TripModerationConflictTests`, `TripOwnerChangeConflictTests`, `TripsModuleTests`, `ModuleBoundaryTests`.
+
+## Tracking
+
+Приймання пакетів GPS-точок без дублікатів і читання маршруту подорожі.
+
+- **Код:** [Modules/Tracking](../../src/server/TripTracker.Server/Modules/Tracking/).
+- **Публічні контракти:** `ITrackingService`, `ITrackingTripCleanup`.
+- **Клас реєстрації:** `TrackingModule`.
+- **Схема БД:** `tracking`.
+- **Контролер:** [TripTrackController](../../src/server/TripTracker.Server/TripTracker.Api/Controllers/TripTrackController.cs).
+
+| Метод і шлях | Доступ | Дія |
+| --- | --- | --- |
+| `POST /api/trips/{tripId}/track/points` | увійшов | Пакет від 1 до 500 точок (власник) |
+| `GET /api/trips/{tripId}/track` | анонім | Точки маршруту за часом запису |
+| `POST /api/trips/{tripId}/track/finish` | увійшов | Завершення запису (власник) |
+
+**Стан і обмеження:**
+
+- повторно надіслана точка з тим самим `ClientPointId` у тій самій подорожі не зберігається вдруге;
+- одна недійсна точка відхиляє весь пакет;
+- сервер не фільтрує точки за точністю;
+- `track/finish` є заготовкою: нічого не обчислює й не змінює;
+- спрощення маршруту, довжини, тривалості та запиту маршрутів усіх подорожей користувача немає;
+- окремих операцій для ручної зміни порядку чи видалення точок немає;
+- мобільний застосунок записує одну точку за натискання, зберігає її в SQLite й надсилає лише за натисканням Sync.
+
+**Тести:** [TripTracker.Tracking.Tests](../../tests/TripTracker.Tracking.Tests/) — `TrackingServiceTests`, `TrackPointTests`, `TrackingDbContextTests`, `TrackingModuleTests`, `ModuleBoundaryTests`.
+
+## Markers
+
+Створення, зміна, видалення та список позначок подорожі.
+
+- **Код:** [Modules/Markers](../../src/server/TripTracker.Server/Modules/Markers/).
+- **Публічні контракти:** `IMarkerService`, `IMarkerTripCleanup`, `IMarkerDeletionHook`.
+- **Клас реєстрації:** `MarkersModule`.
+- **Схема БД:** `markers`.
+- **Контролер:** [TripMarkersController](../../src/server/TripTracker.Server/TripTracker.Api/Controllers/TripMarkersController.cs).
+
+| Метод і шлях | Доступ | Дія |
+| --- | --- | --- |
+| `GET /api/trips/{tripId}/markers` | анонім | Позначки подорожі |
+| `POST /api/trips/{tripId}/markers` | увійшов | Створити позначку (власник) |
+| `PUT /api/trips/{tripId}/markers/{markerId}` | увійшов | Змінити дані й координати (власник) |
+| `DELETE /api/trips/{tripId}/markers/{markerId}` | увійшов | Видалити позначку (власник) |
+
+**Стан і обмеження:**
+
+- назва — до 200 символів, опис — до 2000;
+- дати відвідування, яку вимагає FR-14, позначка не має;
+- категорії в коді: `Other`, `Sight`, `Food`, `Accommodation`, `Nature`, `Transport`. FR-14 передбачає житло, їжу, пам'ятку, природу та інше, тобто `Transport` у вимозі немає;
+- після видалення позначки її фото лишаються в галереї подорожі без прив'язки;
+- мобільний застосунок лише показує позначки.
+
+**Тести:** [TripTracker.Markers.Tests](../../tests/TripTracker.Markers.Tests/) — `MarkerServiceTests`, `MarkerTests`, `MarkersDbContextTests`, `MarkersModuleTests`, `ModuleBoundaryTests`.
+
+## Photos
+
+Завантаження, список, отримання, прив'язка до позначки та видалення фото; мініатюри; обробка EXIF; підрахунок обсягу сховища.
+
+- **Код:** [Modules/Photos](../../src/server/TripTracker.Server/Modules/Photos/).
+- **Публічні контракти:** `IPhotoService`, `IPhotoTripCleanup`, `IPhotoStorageUsage`, `PhotoUploadRequest`, `PhotoContent`, `PhotoVariant`, `PhotoLimits`.
+- **Клас реєстрації:** `PhotosModule`.
+- **Схема БД:** `photos`; файли — в S3-сумісному сховищі.
+- **Контролер:** [TripPhotosController](../../src/server/TripTracker.Server/TripTracker.Api/Controllers/TripPhotosController.cs).
+
+| Метод і шлях | Доступ | Дія |
+| --- | --- | --- |
+| `POST /api/trips/{tripId}/photos` | увійшов | Завантажити фото (власник) |
+| `GET /api/trips/{tripId}/photos` | анонім | Список фото, за потреби — однієї позначки |
+| `GET /api/trips/{tripId}/photos/{photoId}/file` | анонім | Оригінал або копія без EXIF |
+| `GET /api/trips/{tripId}/photos/{photoId}/thumbnail` | анонім | Мініатюра |
+| `PUT /api/trips/{tripId}/photos/{photoId}/marker` | увійшов | Прив'язати фото до позначки або відв'язати |
+| `DELETE /api/trips/{tripId}/photos/{photoId}` | увійшов | Видалити фото |
+
+**Стан і обмеження:**
+
+- формати JPEG, PNG і HEIC, файл до 15 МБ, до 20 фото на позначку, до 2 ГБ на користувача;
+- автор завантаження отримує оригінал і координати з EXIF; інші отримують копію без EXIF, а координат у списку не бачать;
+- для HEIC немає мініатюри та читання EXIF; оригінал HEIC отримує лише автор;
+- координати з EXIF зберігаються, але пропозиції прив'язати фото до найближчої позначки (FR-17) немає;
+- ідентифікатор позначки не перевіряється під час завантаження та призначення.
+
+**Тести:** [TripTracker.Photos.Tests](../../tests/TripTracker.Photos.Tests/) — `PhotoUploadTests`, `PhotoReadTests`, `PhotoChangeTests`, `PhotoStorageUsageTests`, `ImageFormatDetectorTests`, `ImageSharpProcessorTests`, `PhotosDbContextTests`, `PhotosModuleTests`, `ModuleBoundaryTests`.
+
+## Profile
+
+Перегляд і зміна імені та опису профілю, аватар, статистика.
+
+- **Код:** [Modules/Profile](../../src/server/TripTracker.Server/Modules/Profile/).
+- **Публічні контракти:** `IProfileService`, `IProfileAccount`, `ITripCountSource`, `ITravelStatisticsSource`, `TravelStatistics`, `AvatarUploadRequest`, `AvatarContent`, `AvatarLimits`.
+- **Клас реєстрації:** `ProfileModule`.
+- **Схема БД:** `profile`.
+- **Контролер:** [ProfileController](../../src/server/TripTracker.Server/TripTracker.Api/Controllers/ProfileController.cs).
+
+| Метод і шлях | Доступ | Дія |
+| --- | --- | --- |
+| `GET /api/profile` | увійшов | Власний профіль |
+| `PUT /api/profile` | увійшов | Змінити ім'я та опис |
+| `PUT /api/profile/avatar` | увійшов | Завантажити аватар |
+| `GET /api/profile/avatar` | увійшов | Отримати власний аватар |
+| `DELETE /api/profile/avatar` | увійшов | Видалити аватар |
+| `GET /api/profile/statistics` | увійшов | Статистика |
+
+**Стан і обмеження (FR-05 виконано частково):**
+
+- доступні ім'я, опис до 500 символів, аватар (JPEG або PNG до 2 МБ) і кількість подорожей;
+- кількість країн і кілометрів повертається як `null`: типове джерело статистики не має цих даних;
+- користувач бачить лише власний профіль;
+- аватар зберігається без видалення EXIF;
+- ім'я та опис зберігаються окремо: якщо опис не збережеться, нове ім'я залишиться;
+- клієнти не мають екранів профілю.
+
+**Тести:** [TripTracker.Profile.Tests](../../tests/TripTracker.Profile.Tests/) — `ProfileServiceTests`, `ProfileAvatarTests`, `ProfileStatisticsTests`, `ValidatorTests`, `UserProfileTests`, `AvatarTests`, `ProfileDbContextTests`, `ProfileModuleTests`, `ModuleBoundaryTests`.
+
+## Administration
+
+Список, блокування й розблокування користувачів; список, приховування та відновлення подорожей; статистика системи. Власних таблиць модуль не має: він працює через `IUserDirectory` і `IUserManagement` (Identity), `ITripModerationQuery` і `ITripModeration` (Trips) та власний `IStorageStatisticsSource`.
+
+- **Код:** [Modules/Administration](../../src/server/TripTracker.Server/Modules/Administration/).
+- **Публічні контракти:** `IAdminService`, `IStorageStatisticsSource`.
+- **Клас реєстрації:** `AdministrationModule`.
+- **Контролер:** [AdminController](../../src/server/TripTracker.Server/TripTracker.Api/Controllers/AdminController.cs).
+
+| Метод і шлях | Доступ | Дія |
+| --- | --- | --- |
+| `GET /api/admin/users` | ADMIN | Користувачі з пошуком за поштою та іменем |
+| `PUT /api/admin/users/{userId}/block` | ADMIN | Заблокувати користувача |
+| `DELETE /api/admin/users/{userId}/block` | ADMIN | Розблокувати користувача |
+| `GET /api/admin/trips` | ADMIN | Публічні та приховані подорожі |
+| `PUT /api/admin/trips/{tripId}/hidden` | ADMIN | Приховати публічну подорож |
+| `DELETE /api/admin/trips/{tripId}/hidden` | ADMIN | Відновити приховану подорож |
+| `GET /api/admin/statistics` | ADMIN | Кількість користувачів і подорожей, обсяг оригіналів фото |
+
+**Стан і обмеження:**
+
+- скарг на подорожі немає: адміністратор приховує публічні подорожі з власної ініціативи;
+- заблокувати обліковий запис адміністратора не можна;
+- адмін-панелі у веб-клієнті немає.
+
+**Тести:** [TripTracker.Administration.Tests](../../tests/TripTracker.Administration.Tests/) — `AdminUserTests`, `AdminTripTests`, `AdminStatisticsTests`, `AdministrationModuleTests`, `ModuleBoundaryTests`.
