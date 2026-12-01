@@ -1,0 +1,115 @@
+# Трасування вимог
+
+Документ пов'язує вимоги з модулями, ендпоінтами, тестами та станом реалізації. Він призначений для викладача та команди, щоб бачити, що готово, а чого бракує.
+
+Станом на 01.12.2026.
+
+> **Важливо.** Стани визначено за кодом, а не за запуском на реальних даних. У репозиторії немає міграцій EF Core: нова база не має таблиць, тому більшість описаних функцій не працюватиме, доки таблиці не створено.
+
+## Як визначено стан
+
+| Позначка | Значення |
+| --- | --- |
+| виконано | Частину вимоги для цього компонента реалізовано в коді |
+| частково | Реалізовано лише частину |
+| не розпочато | Реалізації немає |
+| — | Вимога не потребує цього компонента |
+
+**Загальний стан «виконано»** означає, що вимога працює в кожному клієнті, якому вона потрібна. Наявності лише ендпоінта для цього недостатньо.
+
+Потрібні клієнти визначено так: за лабораторною роботою № 1 запис за GPS і редагування даних виконуються в мобільному застосунку, а веб-клієнт у MVP призначений для перегляду. Тому веб потрібен для перегляду, облікових записів (FR-01, FR-02), адмін-панелі (FR-21) і там, де вимога прямо його називає. Для FR-22 мобільний застосунок потрібен як джерело синхронізованих даних.
+
+## Зведені показники
+
+У таблиці наведено кількість FR із 22. «Потрібні» — це FR, для яких потрібен цей компонент, тобто всі, крім позначених «—». Рядок «Загалом» показує, чи працює вимога в усіх потрібних їй клієнтах.
+
+| Область | Потрібні | Виконано | Частково | Не розпочато | Не потрібні (—) |
+| --- | --- | --- | --- | --- | --- |
+| Сервер | 21 | 13 | 4 | 4 | 1 |
+| Веб-клієнт | 12 | 2 | 2 | 8 | 10 |
+| Мобільний застосунок | 21 | 0 | 5 | 16 | 1 |
+| **Загалом** | 22 | 0 | 19 | 3 | 0 |
+
+Серверна частина випереджає клієнти: сервер виконує свою частину 13 із 21 потрібної йому FR, веб-клієнт — 2 із 12, мобільний застосунок — жодної з 21. Саме тому жодну FR ще не виконано повністю, хоча для багатьох із них серверна частина вже є.
+
+Ці показники рахують вимоги, а не обсяг роботи: FR різні за складністю. «Виконано» для сервера означає, що його частину реалізовано в коді; це не підтверджує роботу з реальною базою даних і не виключає обмежень, наведених у примітках нижче та в розділі «[Чого тести не покривають](#чого-тести-не-покривають)».
+
+## Стан функціональних вимог
+
+| ID | Вимога | Сервер | Веб | Мобільний | Загалом | Примітка |
+| --- | --- | --- | --- | --- | --- | --- |
+| FR-01 | Реєстрація | виконано | виконано | не розпочато | частково | Сервер вимагає малу літеру |
+| FR-02 | Вхід і вихід | виконано | виконано | не розпочато | частково | Вихід у вебі видаляє локальний токен, але не викликає серверний вихід |
+| FR-03 | Відновлення пароля | не розпочато | не розпочато | не розпочато | не розпочато | |
+| FR-04 | Вхід через Google | виконано | не розпочато | не розпочато | частково | Потрібні `Identity:Google:ClientIds`; вхід зі справжнім Google не перевірено |
+| FR-05 | Профіль | частково | — | не розпочато | частково | Є ім'я, опис, аватар і кількість подорожей; країн і кілометрів немає |
+| FR-06 | Створення подорожі | виконано | — | не розпочато | частково | У застосунку «New trip» позначено «Coming soon» |
+| FR-07 | Редагування й видалення | виконано | — | не розпочато | частково | Підтвердження — справа клієнта; одночасне видалення може дати 500 |
+| FR-08 | Список подорожей | виконано | частково | частково | частково | Веб: 20 найновіших без пошуку й сортування. Мобільний: до 100 найновіших без пошуку й сортування, типово демо-дані, без входу |
+| FR-09 | Інтерактивна карта | — | не розпочато | частково | частково | Є карта OpenStreetMap із жестами; супутникового шару немає |
+| FR-10 | Ручна побудова маршруту | не розпочато | — | не розпочато | не розпочато | Record point записує поточну позицію, а не точку, вибрану на карті |
+| FR-11 | Запис маршруту за GPS | частково | — | частково | частково | Є приймання без дублікатів, запис точки за натискання та ручна синхронізація; немає фонового запису, фільтрів, спрощення; `track/finish` — заготовка |
+| FR-12 | Статистика маршруту | не розпочато | не розпочато | частково | частково | Показано лише тривалість подорожі в днях за її датами; довжини в км немає |
+| FR-13 | Загальна карта | не розпочато | не розпочато | не розпочато | не розпочато | |
+| FR-14 | Створення позначки | частково | — | не розпочато | частково | Немає дати відвідування; категорії в коді відрізняються й містять `Transport`; застосунок лише показує позначки |
+| FR-15 | Редагування позначки | виконано | — | не розпочато | частково | |
+| FR-16 | Фото до позначки | виконано | — | не розпочато | частково | Ідентифікатор позначки не перевіряється |
+| FR-17 | Автоматичне розміщення фото | частково | — | не розпочато | частково | Координати читаються з EXIF JPEG і PNG; пропозиції позначки немає |
+| FR-18 | Галерея подорожі | виконано | не розпочато | не розпочато | частково | Координати фото бачить лише автор; інші мають прив'язку до позначки |
+| FR-19 | Рівні доступу | виконано | — | не розпочато | частково | Застосунок лише показує рівень доступу |
+| FR-20 | Перегляд за посиланням | виконано | не розпочато | не розпочато | частково | Фото HEIC гість не отримує: оригінал лише для автора, мініатюри немає |
+| FR-21 | Адмін-панель | виконано | не розпочато | — | частково | Скарг немає; доступно лише через API |
+| FR-22 | Веб-доступ | виконано | частково | частково | частково | Веб показує лише список подорожей; у застосунку без входу синхронізувати дані користувача не можна |
+
+Загалом не розпочато FR-03, FR-10 та FR-13.
+
+## Реалізація та тести
+
+Шляхи ендпоінтів наведено без параметрів запиту. Назви тестів — це класи в [тестах сервера](../../tests/), [тестах веб-клієнта](../../src/web/TripTracker.Web.Tests/) та файли в [тестах мобільного застосунку](../../src/mobile/trip_tracker_app/test/). Наявність класу означає, що він перевіряє частину вимоги, а не всю її.
+
+| ID | Модулі | Ендпоінти | Тести |
+| --- | --- | --- | --- |
+| FR-01 | Identity | `POST /api/auth/register` | `AuthServiceTests`, `ApiClientTests` |
+| FR-02 | Identity | `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me` | `AuthServiceTests`, `TokenServiceTests`, `AccountCheckTests`, `LoginPageTests`, `JwtAuthenticationStateProviderTests`, `BearerTokenHandlerTests` |
+| FR-03 | — | — | — |
+| FR-04 | Identity | `POST /api/auth/google` | `AuthServiceTests` (із підробленим перевіряльником токенів) |
+| FR-05 | Profile, Identity, Trips | `GET`, `PUT /api/profile`; `GET`, `PUT`, `DELETE /api/profile/avatar`; `GET /api/profile/statistics` | `ProfileServiceTests`, `ProfileAvatarTests`, `ProfileStatisticsTests`, `ValidatorTests`, `UserProfileTests`, `AvatarTests`, `ProfileDbContextTests`, `ProfileControllerTests`, `DisplayNameServiceTests`, `IdentityProfileAccountTests`, `TripsTripCountSourceTests` |
+| FR-06 | Trips | `POST /api/trips` | `TripServiceTests`, `TripTests` |
+| FR-07 | Trips, Photos, Tracking, Markers | `PUT /api/trips/{id}`, `DELETE /api/trips/{id}` | `TripServiceTests`, `TripDeleteConflictTests`, `TripOwnerChangeConflictTests`, `PhotoChangeTests`, `TrackingServiceTests`, `MarkerServiceTests` |
+| FR-08 | Trips | `GET /api/trips` | `TripServiceTests`, `TripListValidationTests`, `TripsDbContextTests`, `TripsPageTests`, `ApiClientTests`, `trips_screen_test.dart`, `http_api_client_test.dart` |
+| FR-09 | клієнти | — | — |
+| FR-10 | — | — | — |
+| FR-11 | Tracking | `POST /api/trips/{tripId}/track/points`, `POST /api/trips/{tripId}/track/finish` | `TrackingServiceTests`, `TrackPointTests`, `TrackingDbContextTests`, `track_point_buffer_test.dart`, `http_api_client_test.dart` |
+| FR-12 | клієнти | — | `trip_details_screen_test.dart` |
+| FR-13 | — | — | — |
+| FR-14 | Markers | `POST /api/trips/{tripId}/markers` | `MarkerServiceTests`, `MarkerTests`, `MarkersDbContextTests` |
+| FR-15 | Markers, Photos | `PUT`, `DELETE /api/trips/{tripId}/markers/{markerId}` | `MarkerServiceTests`, `MarkerTests` |
+| FR-16 | Photos | `POST /api/trips/{tripId}/photos`, `PUT /api/trips/{tripId}/photos/{photoId}/marker`, `DELETE /api/trips/{tripId}/photos/{photoId}` | `PhotoUploadTests`, `PhotoChangeTests`, `ImageFormatDetectorTests`, `PhotosDbContextTests` |
+| FR-17 | Photos | `POST /api/trips/{tripId}/photos` | `PhotoUploadTests`, `ImageSharpProcessorTests` |
+| FR-18 | Photos | `GET /api/trips/{tripId}/photos`, `GET …/photos/{photoId}/file`, `GET …/photos/{photoId}/thumbnail` | `PhotoReadTests`, `ImageSharpProcessorTests` |
+| FR-19 | Trips | `PUT /api/trips/{id}/access-level` | `TripServiceTests`, `TripAccessTests`, `TripTests` |
+| FR-20 | Trips, Tracking, Markers, Photos | `GET /api/trips/shared/{shareToken}`, `GET /api/trips/{tripId}/track`, `GET /api/trips/{tripId}/markers`, `GET /api/trips/{tripId}/photos` та файли фото | `TripAccessTests`, `TripServiceTests`, `TrackingServiceTests`, `MarkerServiceTests`, `PhotoReadTests` |
+| FR-21 | Administration, Identity, Trips, Photos | `GET /api/admin/users`; `PUT`, `DELETE /api/admin/users/{userId}/block`; `GET /api/admin/trips`; `PUT`, `DELETE /api/admin/trips/{tripId}/hidden`; `GET /api/admin/statistics` | `AdminUserTests`, `AdminTripTests`, `AdminStatisticsTests`, `AdminControllerTests`, `UserDirectoryTests`, `UserManagementTests`, `BlockReliabilityTests`, `TripModerationTests`, `TripModerationQueryTests`, `TripModerationConflictTests`, `PhotoStorageUsageTests`, `PhotosStorageStatisticsSourceTests` |
+| FR-22 | Identity, Trips, Tracking, Markers, Photos | вхід і ендпоінти читання з FR-08, FR-18 та FR-20 | `LoginPageTests`, `TripsPageTests`, `ApiClientTests`, `BearerTokenHandlerTests`, `JwtAuthenticationStateProviderTests`, `JwtReaderTests` |
+
+### Чого тести не покривають
+
+- контролери Auth, Trips, фото, маршруту та позначок не мають тестів, тож виклик `ITripAccess` у контролерах (FR-18, FR-20 та інші) тестами не перевірено;
+- хуки видалення подорожі та позначки в Api не мають тестів, тож каскадне видалення (FR-07) і відв'язування фото (FR-15) перевірено лише в межах окремих модулів;
+- наскрізних тестів із запущеним API, PostgreSQL чи сховищем немає;
+- сторінка реєстрації не має тестів.
+
+## Нефункціональні вимоги
+
+Тут наведено вимоги, які вже можна простежити в коді. Решту ще не перевіряли; спосіб перевірки кожної описано в [переліку нефункціональних вимог](non-functional.md).
+
+| ID | Стан | Де реалізовано | Тести | Чого бракує |
+| --- | --- | --- | --- | --- |
+| NFR-08 | частково | Унікальний індекс і повтор у Tracking; буфер SQLite в застосунку | `TrackingServiceTests`, `TrackingDbContextTests`, `track_point_buffer_test.dart` | Автоматичне надсилання після відновлення мережі; перевірка на пристрої та з PostgreSQL |
+| NFR-09 | частково | [Політика CORS](../../src/server/TripTracker.Server/TripTracker.Api/Cors/WebClientCors.cs), перенаправлення на HTTPS | `WebClientCorsTests` | Перевірка TLS на розгортанні. Політика приймає й HTTP-джерела в будь-якому середовищі, тому в production треба вказувати лише HTTPS |
+| NFR-10 | виконано | ASP.NET Core Identity | `AuthServiceTests` (пароль не зберігається) | — |
+| NFR-11 | виконано | `Identity:Jwt:AccessTokenMinutes`, типово 60; `[Authorize]` на захищених діях | `TokenServiceTests`, `AccountCheckTests` | Допустиме відхилення годинника 30 с; термін змінюється налаштуванням |
+| NFR-12 | частково | Перевірка доступу в Trips; видалення EXIF у Photos | `TripAccessTests`, `PhotoReadTests`, `ImageSharpProcessorTests` | Пропозиція видалити геодані під час завантаження. Аватари зберігають EXIF, але доступні лише власнику |
+| NFR-15 | виконано (за кодом) | Тексти клієнтів і повідомлення API | `TripsPageTests` (англійські дати) | Окремої перевірки всіх текстів немає |
+| NFR-17 | частково | `minSdk = 26` | — | Запуск на Android 8.0 |
+| NFR-19 | частково | Модульні тести всіх модулів | усі серверні тестові проєкти | Збір покриття та поріг у CI |
