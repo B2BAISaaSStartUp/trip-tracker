@@ -38,6 +38,9 @@ for module in Identity Trips Tracking Markers Photos Profile; do
   secret "ConnectionStrings:${module}" "$connection"
 done
 
+# Apply the EF Core migrations of every module that has them when the API starts (see Database:MigrateOnStartup).
+secret "Database:MigrateOnStartup" "true"
+
 secret "Photos:Storage:Endpoint" "http://localhost:${minio_port}"
 secret "Photos:Storage:AccessKey" "$minio_user"
 secret "Photos:Storage:SecretKey" "$MINIO_ROOT_PASSWORD"

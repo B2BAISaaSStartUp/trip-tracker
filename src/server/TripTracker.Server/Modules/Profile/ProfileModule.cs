@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using TripTracker.Profile.Application;
 using TripTracker.Profile.Contracts;
 using TripTracker.Profile.Persistence;
+using TripTracker.SharedKernel.TripTracker.Core;
 
 namespace TripTracker.Profile;
 
@@ -37,6 +38,8 @@ public static class ProfileModule
             db => db.UseNpgsql(
                 connectionString,
                 npgsql => npgsql.MigrationsHistoryTable(MigrationsHistoryTable, ProfileDbContext.SchemaName)));
+
+        services.AddScoped<IDatabaseMigrator, ProfileDatabaseMigrator>();
 
         return services;
     }

@@ -11,6 +11,7 @@ using TripTracker.Identity.Contracts;
 using TripTracker.Identity.Domain;
 using TripTracker.Identity.Persistence;
 using TripTracker.Identity.Security;
+using TripTracker.SharedKernel.TripTracker.Core;
 
 namespace TripTracker.Identity;
 
@@ -53,6 +54,8 @@ public static class IdentityModule
             db => db.UseNpgsql(
                 connectionString,
                 npgsql => npgsql.MigrationsHistoryTable(MigrationsHistoryTable, IdentityStoreDbContext.SchemaName)));
+
+        services.AddScoped<IDatabaseMigrator, IdentityDatabaseMigrator>();
 
         var admin = configuration.GetSection(BootstrapAdminSection).Get<BootstrapAdminOptions>();
         if (admin is not null

@@ -4,6 +4,7 @@ using TripTracker.Photos.Contracts;
 using TripTracker.Photos.Storage;
 using TripTracker.Photos.Tests.Fakes;
 using TripTracker.SharedKernel.TripTracker.Core;
+using TripTracker.Photos.Persistence;
 
 namespace TripTracker.Photos.Tests;
 
@@ -97,5 +98,21 @@ public class PhotosModuleTests
         using var provider = services.BuildServiceProvider();
 
         Assert.IsType<S3ObjectStore>(provider.GetRequiredService<IObjectStore>());
+    }
+
+    [Fact]
+    public void AddPhotosModule_RegistersADatabaseMigrator()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<ICurrentUser>(new FakeCurrentUser());
+        services.AddPhotosModule(Config(ValidSettings()));
+
+        using var provider = services.BuildServiceProvider(validateScopes: true);
+        using var scope = provider.CreateScope();
+
+        Assert.Contains(
+            scope.ServiceProvider.GetServices<IDatabaseMigrator>(),
+            migrator => migrator is PhotosDatabaseMigrator);
     }
 }

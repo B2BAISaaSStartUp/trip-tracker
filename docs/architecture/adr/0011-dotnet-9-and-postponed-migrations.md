@@ -17,6 +17,10 @@
 - Усі проєкти сервера, веб-клієнта й тестів націлені на `net9.0`; CI використовує SDK .NET 9. Причину переходу з .NET 8 не зафіксовано. Стартовий код сервера (TT-2) уже мав `net9.0`.
 - Міграції EF Core відкладено. Причину не зафіксовано.
 
+## Оновлення (TT-20)
+
+Міграції Identity, Photos і Profile додано; API застосовує їх під час запуску, якщо `Database:MigrateOnStartup` = `true` (`IDatabaseMigrator` у SharedKernel, `DatabaseMigrationService` в Api). Міграції Trips, Tracking і Markers додають TT-33, TT-26 і TT-27. Решта розділу «Наслідки» описує стан до цієї зміни.
+
 ## Наслідки
 
 - Для збирання потрібен .NET SDK 9.

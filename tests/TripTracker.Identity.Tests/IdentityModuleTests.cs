@@ -11,6 +11,7 @@ using TripTracker.Identity.Security;
 using TripTracker.Identity.Tests.Fakes;
 using TripTracker.SharedKernel.TripTracker.Core;
 using TripTracker.SharedKernel.TripTracker.Framework;
+using TripTracker.Identity.Persistence;
 
 namespace TripTracker.Identity.Tests;
 
@@ -162,5 +163,16 @@ public class IdentityModuleTests
         var login = await bed.Auth.LoginAsync(new(admin.Email!, "Passw0rd"), CancellationToken.None);
         Assert.True(login.IsSuccess);
         Assert.Equal(RoleNames.ADMIN, login.Value.User.Role);
+    }
+
+    [Fact]
+    public void AddIdentityModule_RegistersADatabaseMigrator()
+    {
+        using var provider = Build(Config(ValidSettings()));
+        using var scope = provider.CreateScope();
+
+        Assert.Contains(
+            scope.ServiceProvider.GetServices<IDatabaseMigrator>(),
+            migrator => migrator is IdentityDatabaseMigrator);
     }
 }
