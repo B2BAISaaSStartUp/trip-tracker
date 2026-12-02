@@ -8,6 +8,7 @@ using TripTracker.Photos.Contracts;
 using TripTracker.Photos.Imaging;
 using TripTracker.Photos.Persistence;
 using TripTracker.Photos.Storage;
+using TripTracker.SharedKernel.TripTracker.Core;
 
 namespace TripTracker.Photos;
 
@@ -45,6 +46,8 @@ public static class PhotosModule
             db => db.UseNpgsql(
                 connectionString,
                 npgsql => npgsql.MigrationsHistoryTable(MigrationsHistoryTable, PhotosDbContext.SchemaName)));
+
+        services.AddScoped<IDatabaseMigrator, PhotosDatabaseMigrator>();
 
         return services;
     }

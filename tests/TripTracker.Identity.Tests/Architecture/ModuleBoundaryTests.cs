@@ -32,7 +32,10 @@ public class ModuleBoundaryTests
             typeof(IdentityModule),
         };
 
-        var exported = IdentityAssembly.GetExportedTypes().ToHashSet();
+        // Migration classes are public because `dotnet ef` scaffolds them that way; they are not part of the contract.
+        var exported = IdentityAssembly.GetExportedTypes()
+            .Where(t => t.Namespace?.EndsWith(".Migrations", StringComparison.Ordinal) != true)
+            .ToHashSet();
 
         Assert.True(
             exported.SetEquals(expected),

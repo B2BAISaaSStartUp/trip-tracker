@@ -2,6 +2,7 @@ using TripTracker.Administration;
 using TripTracker.Administration.Contracts;
 using TripTracker.Api.Adapters;
 using TripTracker.Api.Cors;
+using TripTracker.Api.Hosting;
 using TripTracker.Api.Hooks;
 using TripTracker.Identity;
 using TripTracker.Markers;
@@ -31,6 +32,9 @@ builder.Services.AddOpenApi();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddAuthorization();
+
+// First among the hosted services, so that the tables exist before the first administrator is created.
+builder.Services.AddDatabaseMigration(builder.Configuration);
 builder.Services.AddTripsModule(builder.Configuration);
 builder.Services.AddIdentityModule(builder.Configuration);
 builder.Services.AddPhotosModule(builder.Configuration);

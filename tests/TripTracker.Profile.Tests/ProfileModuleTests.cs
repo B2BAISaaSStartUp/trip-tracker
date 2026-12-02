@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TripTracker.Profile.Application;
 using TripTracker.Profile.Contracts;
+using TripTracker.Profile.Persistence;
 using TripTracker.Profile.Tests.Fakes;
 using TripTracker.SharedKernel.TripTracker.Core;
 using TripTracker.SharedKernel.TripTracker.Profile;
@@ -61,6 +62,20 @@ public class ProfileModuleTests
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IProfileService>());
         Assert.IsType<NoTravelStatistics>(scope.ServiceProvider.GetRequiredService<ITravelStatisticsSource>());
+    }
+
+    [Fact]
+    public void AddProfileModule_RegistersADatabaseMigrator()
+    {
+        var services = HostServices(SignedIn());
+        services.AddProfileModule(Config("Host=localhost;Database=offline"));
+
+        using var provider = services.BuildServiceProvider(validateScopes: true);
+        using var scope = provider.CreateScope();
+
+        Assert.Contains(
+            scope.ServiceProvider.GetServices<IDatabaseMigrator>(),
+            migrator => migrator is ProfileDatabaseMigrator);
     }
 
     [Theory]

@@ -13,7 +13,7 @@
 
 API та веб-клієнт не входять до Compose: локально їх запускають командою `dotnet run`. Усі порти доступні лише на `127.0.0.1`. Загальну схему показано на [діаграмі локального розгортання](../../docs/architecture/diagrams/README.md#діаграма-3-локальне-розгортання).
 
-> **Обмеження.** Compose створює лише схеми, а міграцій EF Core в репозиторії немає. Нова база не має таблиць, тому більшість ендпоінтів не працює, доки таблиці не створено.
+> **Обмеження.** Compose створює лише схеми, а таблиці створюють міграції EF Core, які API застосовує під час запуску (`Database:MigrateOnStartup`). Станом на TT-20 міграції мають Identity, Photos і Profile; Trips, Tracking і Markers отримають їх у TT-33, TT-26 і TT-27.
 
 ## Швидкий старт
 
@@ -78,9 +78,24 @@ API слухає `http://localhost:5183`, веб-клієнт — `http://localh
 docker compose exec postgres psql -U triptracker -d triptracker -c "\dn"
 ```
 
-**Compose не створює таблиць**, а міграцій EF Core в репозиторії немає, тому запити, яким потрібні таблиці, завершуються помилкою. Наприклад, реєстрація повертає 500.
+**Compose не створює таблиць.** Їх створюють міграції EF Core: `api-secrets.sh` вмикає параметр `Database:MigrateOnStartup`, і API застосовує міграції всіх модулів перед іншими службами запуску, зокрема перед створенням першого адміністратора (`BOOTSTRAP_ADMIN_*`). Без цього параметра база не змінюється, і запити, яким потрібні таблиці, завершуються помилкою.
 
-Не задавайте `BOOTSTRAP_ADMIN_*`, доки не створено таблиці Identity: під час запуску API звертається до таблиці користувачів і без неї не запуститься.
+Перевірка після першого запуску API:
+
+```bash
+docker compose exec postgres psql -U triptracker -d triptracker -c "\dt identity.*"
+```
+
+**Нова міграція.** Змінили модель — створіть міграцію з кореня репозиторію (рядок підключення передається змінною середовища, див. фабрику контексту; `<Модуль>` — `Identity`, `Photos` або `Profile`):
+
+```bash
+export ConnectionStrings__<Модуль>="Host=localhost;Database=triptracker;Username=triptracker;Password=<пароль з .env>"
+dotnet ef migrations add <Назва> \
+  --project src/server/TripTracker.Server/Modules/<Модуль>/TripTracker.<Модуль>.csproj \
+  --output-dir Migrations
+```
+
+Тест `Model_HasNoChangesMissingFromTheMigrations` модуля падає, якщо модель змінено без міграції.
 
 Щоб підключитися до бази вручну:
 
