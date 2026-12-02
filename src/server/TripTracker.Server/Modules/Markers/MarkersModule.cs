@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using TripTracker.Markers.Application;
 using TripTracker.Markers.Contracts;
 using TripTracker.Markers.Persistence;
+using TripTracker.SharedKernel.TripTracker.Core;
 
 namespace TripTracker.Markers;
 
@@ -13,6 +14,8 @@ public static class MarkersModule
 {
     /// <summary>Name of the connection string used by the Markers module.</summary>
     public const string ConnectionStringName = "Markers";
+
+    internal const string MigrationsHistoryTable = "__ef_migrations_history";
 
     /// <summary>
     /// Registers Markers services. Reads <c>ConnectionStrings:Markers</c> from configuration
@@ -29,14 +32,26 @@ public static class MarkersModule
                 $"Connection string 'ConnectionStrings:{ConnectionStringName}' is not configured.");
         }
 
-        services.AddDbContext<MarkersDbContext>(options => options.UseNpgsql(connectionString));
+        Register(
+            services,
+            db => db.UseNpgsql(
+                connectionString,
+                npgsql => npgsql.MigrationsHistoryTable(MigrationsHistoryTable, MarkersDbContext.SchemaName)));
+
+        services.AddScoped<IDatabaseMigrator, MarkersDatabaseMigrator>();
+
+        return services;
+    }
+
+    /// <summary>Wires everything except the database provider, which tests replace with an in-memory one.</summary>
+    internal static void Register(IServiceCollection services, Action<DbContextOptionsBuilder> configureDatabase)
+    {
+        services.AddDbContext<MarkersDbContext>(configureDatabase);
         services.AddScoped<IMarkerRepository, MarkerRepository>();
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<MarkerService>();
         services.AddScoped<IMarkerService>(provider => provider.GetRequiredService<MarkerService>());
         services.AddScoped<IMarkerTripCleanup>(provider => provider.GetRequiredService<MarkerService>());
-
-        return services;
     }
 }

@@ -49,6 +49,9 @@ internal sealed class Marker
 
     public double Longitude { get; private set; }
 
+    /// <summary>Day the place was (or will be) visited; optional.</summary>
+    public DateOnly? VisitDate { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -62,6 +65,7 @@ internal sealed class Marker
         MarkerCategory category,
         double latitude,
         double longitude,
+        DateOnly? visitDate,
         DateTimeOffset now)
     {
         if (tripId == Guid.Empty)
@@ -74,7 +78,7 @@ internal sealed class Marker
             return Errors.Validation.ValueIsRequired("CreatedBy");
         }
 
-        var validated = Validate(title, description, category, latitude, longitude);
+        var validated = Validate(title, description, category, latitude, longitude, visitDate);
         if (validated.IsFailure)
         {
             return validated.Error;
@@ -83,16 +87,17 @@ internal sealed class Marker
         return new Marker(tripId, createdBy, validated.Value, now);
     }
 
-    /// <summary>Replaces title, description, category and position.</summary>
+    /// <summary>Replaces title, description, category, position and visit date.</summary>
     public UnitResult<Error> Update(
         string? title,
         string? description,
         MarkerCategory category,
         double latitude,
         double longitude,
+        DateOnly? visitDate,
         DateTimeOffset now)
     {
-        var validated = Validate(title, description, category, latitude, longitude);
+        var validated = Validate(title, description, category, latitude, longitude, visitDate);
         if (validated.IsFailure)
         {
             return validated.Error;
@@ -110,6 +115,7 @@ internal sealed class Marker
         Category = fields.Category;
         Latitude = fields.Latitude;
         Longitude = fields.Longitude;
+        VisitDate = fields.VisitDate;
     }
 
     private static Result<Fields, Error> Validate(
@@ -117,8 +123,20 @@ internal sealed class Marker
         string? description,
         MarkerCategory category,
         double latitude,
-        double longitude)
+        double longitude,
+        DateOnly? visitDate)
     {
+        // PostgreSQL text cannot hold a NUL character: without this check saving fails with 500 instead of 400.
+        if (ContainsNul(title))
+        {
+            return Errors.Validation.ValueIsInvalid("Title", "must not contain NUL characters");
+        }
+
+        if (ContainsNul(description))
+        {
+            return Errors.Validation.ValueIsInvalid("Description", "must not contain NUL characters");
+        }
+
         var titleResult = MarkerTitle.Create(title);
         if (titleResult.IsFailure)
         {
@@ -146,8 +164,10 @@ internal sealed class Marker
             return MarkerErrors.InvalidLongitude();
         }
 
-        return new Fields(titleResult.Value, trimmedDescription, category, latitude, longitude);
+        return new Fields(titleResult.Value, trimmedDescription, category, latitude, longitude, visitDate);
     }
+
+    private static bool ContainsNul(string? value) => value is not null && value.Contains('\0');
 
     /// <summary>Values that passed validation together.</summary>
     private sealed record Fields(
@@ -155,5 +175,6 @@ internal sealed class Marker
         string? Description,
         MarkerCategory Category,
         double Latitude,
-        double Longitude);
+        double Longitude,
+        DateOnly? VisitDate);
 }

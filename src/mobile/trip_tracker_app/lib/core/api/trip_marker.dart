@@ -1,11 +1,11 @@
-/// What kind of place a marker points at. Mirrors `MarkerCategory` of the Markers module.
+/// What kind of place a marker points at (FR-14). Mirrors `MarkerCategory` of the Markers module,
+/// in the same order, so a number from the API maps to the same value.
 enum MarkerCategory {
   other,
-  sight,
+  lodging,
   food,
-  accommodation,
-  nature,
-  transport;
+  landmark,
+  nature;
 
   /// Reads the value the API sends: a name (`"Food"`) or a number (`2`).
   static MarkerCategory fromJson(Object? value) {
@@ -34,6 +34,7 @@ class TripMarker {
     required this.latitude,
     required this.longitude,
     this.description,
+    this.visitDate,
   });
 
   factory TripMarker.fromJson(Map<String, dynamic> json) => TripMarker(
@@ -43,7 +44,11 @@ class TripMarker {
         category: MarkerCategory.fromJson(json['category']),
         latitude: (json['latitude'] as num).toDouble(),
         longitude: (json['longitude'] as num).toDouble(),
+        visitDate: _readDate(json['visitDate']),
       );
+
+  /// The API sends the visit date as `yyyy-MM-dd` or null.
+  static DateTime? _readDate(Object? value) => value is String ? DateTime.tryParse(value) : null;
 
   final String id;
   final String title;
@@ -51,4 +56,7 @@ class TripMarker {
   final MarkerCategory category;
   final double latitude;
   final double longitude;
+
+  /// Day the place was visited; only the date part is meaningful.
+  final DateTime? visitDate;
 }

@@ -6,29 +6,26 @@ import '../../theme/app_colors.dart';
 /// Icon, color and label of each marker category, shared by the map and the trip details.
 extension MarkerCategoryStyle on MarkerCategory {
   IconData get icon => switch (this) {
-        MarkerCategory.sight => Icons.photo_camera_outlined,
+        MarkerCategory.landmark => Icons.photo_camera_outlined,
         MarkerCategory.food => Icons.restaurant,
-        MarkerCategory.accommodation => Icons.bed_outlined,
+        MarkerCategory.lodging => Icons.bed_outlined,
         MarkerCategory.nature => Icons.landscape_outlined,
-        MarkerCategory.transport => Icons.directions_bus_outlined,
         MarkerCategory.other => Icons.place_outlined,
       };
 
   Color get color => switch (this) {
-        MarkerCategory.sight => AppColors.pink,
+        MarkerCategory.landmark => AppColors.pink,
         MarkerCategory.food => AppColors.butter,
-        MarkerCategory.accommodation => AppColors.periwinkle,
+        MarkerCategory.lodging => AppColors.periwinkle,
         MarkerCategory.nature => AppColors.mint,
-        MarkerCategory.transport => AppColors.lilac,
         MarkerCategory.other => AppColors.textSecondary,
       };
 
   String get label => switch (this) {
-        MarkerCategory.sight => 'Sight',
+        MarkerCategory.landmark => 'Landmark',
         MarkerCategory.food => 'Food',
-        MarkerCategory.accommodation => 'Stay',
+        MarkerCategory.lodging => 'Stay',
         MarkerCategory.nature => 'Nature',
-        MarkerCategory.transport => 'Transport',
         MarkerCategory.other => 'Place',
       };
 }

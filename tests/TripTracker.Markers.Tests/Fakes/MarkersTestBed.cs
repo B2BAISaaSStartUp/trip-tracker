@@ -32,7 +32,7 @@ internal sealed class MarkersTestBed
 
     public MarkerService Service { get; }
 
-    public static CreateMarkerRequest NewMarker(string title = "Old Town", MarkerCategory category = MarkerCategory.Sight) =>
+    public static CreateMarkerRequest NewMarker(string title = "Old Town", MarkerCategory category = MarkerCategory.Landmark) =>
         new(title, "Meet here", category, 50.45, 30.52);
 
     public static UpdateMarkerRequest NewUpdate(string title = "Cafe", MarkerCategory category = MarkerCategory.Food) =>

@@ -14,6 +14,7 @@ internal static class MarkerMapping
             marker.Category,
             marker.Latitude,
             marker.Longitude,
+            marker.VisitDate,
             marker.CreatedAt,
             marker.UpdatedAt);
 }

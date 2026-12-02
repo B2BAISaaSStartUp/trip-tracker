@@ -42,6 +42,7 @@ internal sealed class MarkerService : IMarkerService, IMarkerTripCleanup
             request.Category,
             request.Latitude,
             request.Longitude,
+            request.VisitDate,
             _clock.GetUtcNow());
         if (marker.IsFailure)
         {
@@ -70,6 +71,7 @@ internal sealed class MarkerService : IMarkerService, IMarkerTripCleanup
             request.Category,
             request.Latitude,
             request.Longitude,
+            request.VisitDate,
             _clock.GetUtcNow());
         if (updated.IsFailure)
         {
