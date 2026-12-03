@@ -13,12 +13,10 @@ class AppSession extends ChangeNotifier {
   AppSession({
     required TokenStore tokens,
     required ModeStore modes,
-    required AppMode mode,
-    bool signedIn = false,
+    required this._mode,
+    this._signedIn = false,
   })  : _tokens = tokens,
-        _modes = modes,
-        _mode = mode,
-        _signedIn = signedIn;
+        _modes = modes;
 
   /// Starts from what the device remembers: the saved mode (else [defaultMode]), and signed in when a refresh
   /// token is stored. The token is not checked here; the first request that needs it will refresh it or expire.
