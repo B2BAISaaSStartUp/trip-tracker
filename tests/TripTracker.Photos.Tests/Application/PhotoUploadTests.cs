@@ -270,4 +270,61 @@ public class PhotoUploadTests
 
         Assert.Equal(Photo.FileNameMaxLength, cleaned.Length);
     }
+
+    // ---------- Marker must be on the trip ----------
+
+    [Fact]
+    public async Task Upload_ToAnUnknownMarker_IsRefused_AndStoresNothing()
+    {
+        var unknown = Guid.Parse("99999999-9999-9999-9999-999999999999");
+
+        var result = await _bed.UploadAsync(TestImages.Jpeg(), unknown);
+
+        ErrorAssert.Fails(result, ErrorType.VALIDATION, "photo.marker.invalid");
+        Assert.Equal("MarkerId", result.Error.InvalidField);
+        Assert.Empty(_bed.Repository.All);
+        Assert.Empty(_bed.Store.Keys);
+    }
+
+    [Fact]
+    public async Task Upload_ToAMarkerOfAnotherTrip_IsRefused_AndStoresNothing()
+    {
+        // Marker exists, but on Trip; the photo is for OtherTrip.
+        var result = await _bed.UploadAsync(TestImages.Jpeg(), PhotosTestBed.Marker, tripId: PhotosTestBed.OtherTrip);
+
+        ErrorAssert.Fails(result, ErrorType.VALIDATION, "photo.marker.invalid");
+        Assert.Empty(_bed.Repository.All);
+        Assert.Empty(_bed.Store.Keys);
+    }
+
+    [Fact]
+    public async Task Upload_ToAMarkerOfTheTrip_AsksTheCheckForThatTripAndMarker()
+    {
+        var result = await _bed.UploadAsync(TestImages.Jpeg(), PhotosTestBed.Marker);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal((PhotosTestBed.Trip, PhotosTestBed.Marker), Assert.Single(_bed.Markers.Calls));
+    }
+
+    [Fact]
+    public async Task Upload_WithoutAMarker_DoesNotAskTheCheck()
+    {
+        var result = await _bed.UploadAsync(TestImages.Jpeg());
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(_bed.Markers.Calls);
+    }
+
+    [Fact]
+    public async Task Upload_WhenTheMarkerCheckFails_PassesTheErrorOn_AndStoresNothing()
+    {
+        var failure = Error.Failure("marker.lookup.failed", "The markers could not be read");
+        _bed.Markers.Failure = failure;
+
+        var result = await _bed.UploadAsync(TestImages.Jpeg(), PhotosTestBed.Marker);
+
+        Assert.Equal(failure, result.Error);
+        Assert.Empty(_bed.Repository.All);
+        Assert.Empty(_bed.Store.Keys);
+    }
 }

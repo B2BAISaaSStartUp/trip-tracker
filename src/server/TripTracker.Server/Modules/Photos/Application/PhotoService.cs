@@ -16,6 +16,7 @@ internal sealed class PhotoService : IPhotoService, IPhotoTripCleanup
     private readonly IPhotoRepository _repository;
     private readonly IObjectStore _store;
     private readonly IImageProcessor _images;
+    private readonly IMarkerCheck _markers;
     private readonly ICurrentUser _currentUser;
     private readonly TimeProvider _clock;
     private readonly ILogger<PhotoService> _logger;
@@ -24,6 +25,7 @@ internal sealed class PhotoService : IPhotoService, IPhotoTripCleanup
         IPhotoRepository repository,
         IObjectStore store,
         IImageProcessor images,
+        IMarkerCheck markers,
         ICurrentUser currentUser,
         TimeProvider clock,
         ILogger<PhotoService> logger)
@@ -31,6 +33,7 @@ internal sealed class PhotoService : IPhotoService, IPhotoTripCleanup
         _repository = repository;
         _store = store;
         _images = images;
+        _markers = markers;
         _currentUser = currentUser;
         _clock = clock;
         _logger = logger;
@@ -53,6 +56,16 @@ internal sealed class PhotoService : IPhotoService, IPhotoTripCleanup
         if (request.Length > PhotoLimits.MaxFileSizeBytes)
         {
             return PhotoErrors.TooLarge();
+        }
+
+        // Before the stream is read: a photo for a marker that is not on this trip is refused without the work.
+        if (request.MarkerId is { } requestedMarker)
+        {
+            var marker = await CheckMarkerAsync(tripId, requestedMarker, ct);
+            if (marker.IsFailure)
+            {
+                return marker.Error;
+            }
         }
 
         // The declared length is not trusted: the stream is read with a hard cap.
@@ -220,11 +233,19 @@ internal sealed class PhotoService : IPhotoService, IPhotoTripCleanup
 
         var photo = loaded.Value;
 
-        if (markerId is { } marker
-            && marker != photo.MarkerId
-            && await _repository.CountForMarkerAsync(tripId, marker, ct) >= PhotoLimits.MaxPhotosPerMarker)
+        // A photo that stays on its marker changes nothing, so only a different marker is checked.
+        if (markerId is { } marker && marker != photo.MarkerId)
         {
-            return PhotoErrors.MarkerLimit();
+            var onTrip = await CheckMarkerAsync(tripId, marker, ct);
+            if (onTrip.IsFailure)
+            {
+                return onTrip.Error;
+            }
+
+            if (await _repository.CountForMarkerAsync(tripId, marker, ct) >= PhotoLimits.MaxPhotosPerMarker)
+            {
+                return PhotoErrors.MarkerLimit();
+            }
         }
 
         photo.AssignMarker(markerId);
@@ -292,6 +313,17 @@ internal sealed class PhotoService : IPhotoService, IPhotoTripCleanup
         }
 
         return photo;
+    }
+
+    private async Task<UnitResult<Error>> CheckMarkerAsync(Guid tripId, Guid markerId, CancellationToken ct)
+    {
+        var exists = await _markers.ExistsOnTripAsync(tripId, markerId, ct);
+        if (exists.IsFailure)
+        {
+            return exists.Error;
+        }
+
+        return exists.Value ? UnitResult.Success<Error>() : PhotoErrors.MarkerInvalid();
     }
 
     private Guid? ViewerId() => _currentUser.IsAuthenticated ? _currentUser.UserId : null;

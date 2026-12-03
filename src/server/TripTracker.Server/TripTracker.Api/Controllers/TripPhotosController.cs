@@ -19,7 +19,7 @@ public sealed class UploadPhotoForm
     /// <summary>The image file (JPEG, PNG or HEIC, up to 15 MB).</summary>
     public IFormFile? File { get; init; }
 
-    /// <summary>Marker to attach the photo to; omit it for the trip gallery only.</summary>
+    /// <summary>Marker of this trip to attach the photo to; omit it for the trip gallery only. Another trip's or an unknown marker gives 400.</summary>
     public Guid? MarkerId { get; init; }
 }
 

@@ -26,6 +26,7 @@ public class ModuleBoundaryTests
         var expected = new HashSet<Type>
         {
             typeof(IPhotoService),
+            typeof(IMarkerCheck),
             typeof(IPhotoTripCleanup),
             typeof(IPhotoStorageUsage),
             typeof(PhotoUploadRequest),

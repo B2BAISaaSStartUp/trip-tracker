@@ -181,4 +181,73 @@ public class PhotoChangeTests
         Assert.True(result.IsSuccess);
         Assert.Empty(_bed.Repository.All);
     }
+
+    // ---------- Assign marker: the marker must be on the trip ----------
+
+    [Fact]
+    public async Task AssignMarker_ToAnUnknownMarker_IsRefused_AndKeepsThePhotoWhereItWas()
+    {
+        var id = await UploadAsync(PhotosTestBed.Marker);
+        var unknown = Guid.Parse("99999999-9999-9999-9999-999999999999");
+
+        var result = await _bed.Service.AssignMarkerAsync(PhotosTestBed.Trip, id, unknown, CancellationToken.None);
+
+        ErrorAssert.Fails(result, ErrorType.VALIDATION, "photo.marker.invalid");
+        Assert.Equal(PhotosTestBed.Marker, _bed.Repository.All.Single(p => p.Id == id).MarkerId);
+    }
+
+    [Fact]
+    public async Task AssignMarker_ToAMarkerOfAnotherTrip_IsRefused()
+    {
+        // The photo is on OtherTrip, and Marker exists only on Trip.
+        var uploaded = await _bed.UploadAsync(TestImages.Jpeg(), tripId: PhotosTestBed.OtherTrip);
+
+        var result = await _bed.Service.AssignMarkerAsync(
+            PhotosTestBed.OtherTrip,
+            uploaded.Value.Id,
+            PhotosTestBed.Marker,
+            CancellationToken.None);
+
+        ErrorAssert.Fails(result, ErrorType.VALIDATION, "photo.marker.invalid");
+        Assert.Null(_bed.Repository.All.Single().MarkerId);
+    }
+
+    // Deleting a marker detaches its photos with null; that must work whatever the marker check says.
+    [Fact]
+    public async Task AssignMarker_ToNull_DoesNotAskTheCheck()
+    {
+        var id = await UploadAsync(PhotosTestBed.Marker);
+        _bed.Markers.Calls.Clear();
+        _bed.Markers.Failure = Error.Failure("marker.lookup.failed", "The markers could not be read");
+
+        var result = await _bed.Service.AssignMarkerAsync(PhotosTestBed.Trip, id, null, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(_bed.Markers.Calls);
+    }
+
+    [Fact]
+    public async Task AssignMarker_ToTheMarkerItIsAlreadyOn_DoesNotAskTheCheck()
+    {
+        var id = await UploadAsync(PhotosTestBed.Marker);
+        _bed.Markers.Calls.Clear();
+
+        var result = await _bed.Service.AssignMarkerAsync(PhotosTestBed.Trip, id, PhotosTestBed.Marker, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(_bed.Markers.Calls);
+    }
+
+    [Fact]
+    public async Task AssignMarker_WhenTheMarkerCheckFails_PassesTheErrorOn()
+    {
+        var id = await UploadAsync();
+        var failure = Error.Failure("marker.lookup.failed", "The markers could not be read");
+        _bed.Markers.Failure = failure;
+
+        var result = await _bed.Service.AssignMarkerAsync(PhotosTestBed.Trip, id, PhotosTestBed.Marker, CancellationToken.None);
+
+        Assert.Equal(failure, result.Error);
+        Assert.Null(_bed.Repository.All.Single().MarkerId);
+    }
 }
