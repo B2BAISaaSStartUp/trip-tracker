@@ -42,7 +42,25 @@ internal sealed class AppUser : IdentityUser<Guid>
 
     public void Rename(string displayName) => DisplayName = displayName;
 
-    public void Block() => IsBlocked = true;
+    /// <summary>
+    /// Blocks the account and changes its security stamp in the same write, which ends every access token issued
+    /// until now: they carry the old stamp.
+    /// </summary>
+    public void Block()
+    {
+        IsBlocked = true;
+        SecurityStamp = NewStamp();
+    }
 
-    public void Unblock() => IsBlocked = false;
+    /// <summary>
+    /// Unblocks the account. The stamp changes again, so that a token issued while the block was being set (by a
+    /// sign-in that overlapped it) cannot come back to life either.
+    /// </summary>
+    public void Unblock()
+    {
+        IsBlocked = false;
+        SecurityStamp = NewStamp();
+    }
+
+    private static string NewStamp() => Guid.NewGuid().ToString("N");
 }

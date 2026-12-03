@@ -155,7 +155,9 @@ dotnet tool install dotnet-reportgenerator-globaltool --tool-path TestResults/to
 | Trips | Власник бачить приватну подорож, інші — ні | `Owner_CanAccessPrivateTrip`, `OtherUser_CannotSeePrivateTrip_AndGetsNotFound` |
 | Trips | Гість із правильним токеном бачить подорож «за посиланням» | `Guest_WithCorrectToken_CanReadByLinkTrip` |
 | Trips | Дата кінця не раніше дати початку | `Create_WithEndBeforeStart_IsRejected` |
-| Identity | Правило пароля: короткий, без цифри, коректний | `Register_WithWeakPassword_ReturnsValidationError`, `Register_CreatesUserAccount_AndIssuesTokens` |
+| Identity | Правило пароля: короткий, без цифри, без літери, коректний (зокрема лише з великих літер і цифр) | `Register_WithWeakPassword_ReturnsValidationError`, `Register_WithALetterAndADigit_IsAccepted`, `Register_CreatesUserAccount_AndIssuesTokens` |
+| Identity | Токен, виданий до блокування, не діє й після розблокування | `Token_IssuedBeforeABlock_StaysRejectedAfterTheUnblock`, `Token_WithoutTheStampClaim_IsRejected` |
+| Identity | NUL у пошті й імені дає 400, а не 500 | `Register_WithANulCharacter_ReturnsValidationError`, `Login_WithANulCharacterInTheEmail_ReturnsUnauthorized` |
 | Photos | Відхилення неправильного формату або завеликого файла | `Upload_OfATextFile_IsRejectedAsUnsupported`, `Upload_LargerThanTheLimit_ByDeclaredLength_IsRejected`, `Upload_LargerThanTheLimit_EvenWhenTheDeclaredLengthLies_IsRejected` |
 | Photos | Збереження в тестовому сховищі | `Upload_Jpeg_StoresTheOriginalAndAThumbnail` |
 | Tracking | Повторно надіслана точка не зберігається вдруге | `Upload_ResentPoint_IsNotStoredTwice` |

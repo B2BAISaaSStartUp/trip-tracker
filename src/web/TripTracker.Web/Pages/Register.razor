@@ -29,7 +29,7 @@
                       Label="Password"
                       InputType="InputType.Password"
                       MaxLength="PasswordMaxLength"
-                      HelperText="At least 8 characters, with a lowercase letter and a digit"
+                      HelperText="At least 8 characters, with a letter and a digit"
                       HelperTextOnFocus="false"
                       Required="true"
                       RequiredError="Password is required"
@@ -47,7 +47,8 @@
 </MudContainer>
 
 @code {
-    // The API's limits and password policy. The API checks them again and has the final say.
+    // The API's limits and password policy: at least 8 characters, a letter of any case and a digit (0-9).
+    // The API checks them again and has the final say.
     private const int DisplayNameMaxLength = 100;
     private const int EmailMaxLength = 256;
     private const int PasswordMinLength = 8;
@@ -67,9 +68,9 @@
 
     private static string? ValidatePassword(string? password) =>
         string.IsNullOrEmpty(password)
-        || (password.Length >= PasswordMinLength && password.Any(char.IsAsciiLetterLower) && password.Any(char.IsDigit))
+        || (password.Length >= PasswordMinLength && password.Any(char.IsLetter) && password.Any(char.IsAsciiDigit))
             ? null
-            : "Use at least 8 characters, with a lowercase letter and a digit";
+            : "Use at least 8 characters, with a letter and a digit";
 
     private async Task SubmitAsync()
     {

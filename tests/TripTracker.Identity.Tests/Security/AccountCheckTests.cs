@@ -8,6 +8,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using TripTracker.Identity.Domain;
 using TripTracker.Identity.Persistence;
+using TripTracker.Identity.Security;
 using TripTracker.Identity.Tests.Fakes;
 using TripTracker.SharedKernel.TripTracker.Framework;
 using TripTracker.SharedKernel.TripTracker.Identity;
@@ -35,11 +36,15 @@ public class AccountCheckTests : IDisposable
     private async Task<AuthResponse> Account(string email = IdentityTestBed.Email) =>
         (await _bed.RegisterAsync(email)).Value;
 
-    /// <summary>A correctly signed token that claims what the test says about an account.</summary>
-    private string TokenClaiming(Guid userId, string role)
+    /// <summary>
+    /// A correctly signed token that claims the role the test says. It carries the account's real security stamp,
+    /// so that only the role can make it fail.
+    /// </summary>
+    private async Task<string> TokenClaiming(Guid userId, string role)
     {
         var claimed = AppUser.Create("claimed@example.com", "Claimed", role, _bed.Clock.GetUtcNow());
         claimed.Id = userId;
+        claimed.SecurityStamp = (await _bed.Manager.FindByIdAsync(userId.ToString()))?.SecurityStamp;
         return _bed.Tokens.CreateAccessToken(claimed).Value;
     }
 
@@ -77,6 +82,68 @@ public class AccountCheckTests : IDisposable
         Assert.False((await Authenticate(account.AccessToken)).Succeeded);
     }
 
+    // The bug this guards against: the check saw only "is the account blocked now", so a token from before the
+    // block worked again as soon as the administrator unblocked the account.
+    [Fact]
+    public async Task Token_IssuedBeforeABlock_StaysRejectedAfterTheUnblock()
+    {
+        var account = await Account();
+        await _bed.Users.BlockAsync(account.User.Id, CancellationToken.None);
+        Assert.True((await _bed.Users.UnblockAsync(account.User.Id, CancellationToken.None)).IsSuccess);
+
+        Assert.False((await Authenticate(account.AccessToken)).Succeeded);
+    }
+
+    [Fact]
+    public async Task Token_IssuedAfterTheUnblock_IsAccepted()
+    {
+        var account = await Account();
+        await _bed.Users.BlockAsync(account.User.Id, CancellationToken.None);
+        await _bed.Users.UnblockAsync(account.User.Id, CancellationToken.None);
+
+        var again = await _bed.Auth.LoginAsync(
+            new LoginRequest(IdentityTestBed.Email, IdentityTestBed.Password),
+            CancellationToken.None);
+
+        Assert.True((await Authenticate(again.Value.AccessToken)).Succeeded);
+    }
+
+    [Fact]
+    public async Task Token_AfterARename_IsStillAccepted()
+    {
+        var account = await Account();
+        _bed.User.SignInAs(account.User.Id);
+
+        await _bed.DisplayNames.ChangeOwnAsync("New name", CancellationToken.None);
+
+        Assert.True((await Authenticate(account.AccessToken)).Succeeded);
+    }
+
+    [Fact]
+    public async Task Token_WithoutTheStampClaim_IsRejected()
+    {
+        var account = await Account();
+
+        var result = await Authenticate(SignedToken(
+            new Claim("sub", account.User.Id.ToString()),
+            new Claim("role", RoleNames.USER)));
+
+        Assert.False(result.Succeeded);
+    }
+
+    [Fact]
+    public async Task Token_WithAnotherStamp_IsRejected()
+    {
+        var account = await Account();
+
+        var result = await Authenticate(SignedToken(
+            new Claim("sub", account.User.Id.ToString()),
+            new Claim("role", RoleNames.USER),
+            new Claim(TokenClaims.SecurityStamp, "not-the-stored-stamp")));
+
+        Assert.False(result.Succeeded);
+    }
+
     [Fact]
     public async Task Token_OfAnotherAccount_IsNotAffectedByABlock()
     {
@@ -105,7 +172,7 @@ public class AccountCheckTests : IDisposable
     {
         var account = await Account();
 
-        var result = await Authenticate(TokenClaiming(account.User.Id, claimedRole));
+        var result = await Authenticate(await TokenClaiming(account.User.Id, claimedRole));
 
         Assert.False(result.Succeeded);
     }
@@ -116,8 +183,8 @@ public class AccountCheckTests : IDisposable
         var admin = AppUser.Create("admin@example.com", "Admin", RoleNames.ADMIN, _bed.Clock.GetUtcNow());
         Assert.True((await _bed.Manager.CreateAsync(admin, IdentityTestBed.Password)).Succeeded);
 
-        Assert.False((await Authenticate(TokenClaiming(admin.Id, RoleNames.USER))).Succeeded);
-        Assert.True((await Authenticate(TokenClaiming(admin.Id, RoleNames.ADMIN))).Succeeded);
+        Assert.False((await Authenticate(await TokenClaiming(admin.Id, RoleNames.USER))).Succeeded);
+        Assert.True((await Authenticate(await TokenClaiming(admin.Id, RoleNames.ADMIN))).Succeeded);
     }
 
     [Theory]

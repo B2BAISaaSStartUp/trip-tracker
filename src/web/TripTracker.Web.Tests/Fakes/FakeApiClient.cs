@@ -15,10 +15,15 @@ internal sealed class FakeApiClient : IApiClient
 
     public List<LoginRequest> Logins { get; } = [];
 
+    public List<RegisterRequest> Registrations { get; } = [];
+
     public List<ListTripsQuery> TripQueries { get; } = [];
 
-    public Task<ApiResult<AuthResponse>> RegisterAsync(RegisterRequest request, CancellationToken ct = default) =>
-        Task.FromResult(AuthResult);
+    public Task<ApiResult<AuthResponse>> RegisterAsync(RegisterRequest request, CancellationToken ct = default)
+    {
+        Registrations.Add(request);
+        return Task.FromResult(AuthResult);
+    }
 
     public Task<ApiResult<AuthResponse>> LoginAsync(LoginRequest request, CancellationToken ct = default)
     {

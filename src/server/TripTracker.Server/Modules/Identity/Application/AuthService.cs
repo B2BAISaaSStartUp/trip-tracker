@@ -70,6 +70,12 @@ internal sealed class AuthService : IAuthService
             return IdentityErrors.InvalidCredentials();
         }
 
+        // No account can have a NUL in its e-mail, and the database cannot be asked about one.
+        if (request.Email.Contains('\0'))
+        {
+            return IdentityErrors.InvalidCredentials();
+        }
+
         var user = await _users.FindByEmailAsync(request.Email.Trim());
         if (user is null)
         {

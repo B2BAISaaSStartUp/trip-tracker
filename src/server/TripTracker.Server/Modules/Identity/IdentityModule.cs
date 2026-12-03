@@ -86,9 +86,11 @@ public static class IdentityModule
                 // The e-mail is the user name and is validated separately, so do not restrict its characters.
                 options.User.AllowedUserNameCharacters = string.Empty;
 
+                // At least 8 characters, a letter and a digit. Identity has no "any letter" option, so the letter
+                // is checked by LetterPasswordValidator; case does not matter (PASSWORD1 is fine).
                 options.Password.RequiredLength = 8;
                 options.Password.RequireDigit = true;
-                options.Password.RequireLowercase = true;
+                options.Password.RequireLowercase = false;
                 options.Password.RequireUppercase = false;
                 options.Password.RequireNonAlphanumeric = false;
 
@@ -96,6 +98,7 @@ public static class IdentityModule
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             })
+            .AddPasswordValidator<LetterPasswordValidator>()
             .AddEntityFrameworkStores<IdentityStoreDbContext>();
 
         services.TryAddSingleton(TimeProvider.System);
