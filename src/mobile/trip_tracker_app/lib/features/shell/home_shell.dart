@@ -19,12 +19,16 @@ class HomeShell extends StatefulWidget {
     required this.buffer,
     required this.location,
     required this.isDemo,
+    this.onAccount,
   });
 
   final ApiClient api;
   final TrackPointBuffer buffer;
   final LocationService location;
   final bool isDemo;
+
+  /// Opens the account sheet from the Trips tab. No button when null.
+  final VoidCallback? onAccount;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -70,7 +74,12 @@ class _HomeShellState extends State<HomeShell> {
             IndexedStack(
               index: _tab,
               children: [
-                TripsScreen(api: widget.api, isDemo: widget.isDemo, onTripSelected: _openDetails),
+                TripsScreen(
+                  api: widget.api,
+                  isDemo: widget.isDemo,
+                  onAccount: widget.onAccount,
+                  onTripSelected: _openDetails,
+                ),
                 MapScreen(
                   api: widget.api,
                   location: widget.location,
