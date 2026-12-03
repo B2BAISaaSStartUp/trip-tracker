@@ -45,6 +45,7 @@ public class TrackPointTests
         Assert.Equal(30.52, point.Longitude);
         Assert.Equal(Now.AddMinutes(-1), point.RecordedAt);
         Assert.Equal(Now, point.ReceivedAt);
+        Assert.False(point.IsInSimplifiedRoute);
     }
 
     [Fact]

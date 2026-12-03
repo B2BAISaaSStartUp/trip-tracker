@@ -12,8 +12,9 @@ public interface ITrackingService
 {
     /// <summary>
     /// Stores a batch of points. Idempotent (NFR-08): a point whose <c>ClientPointId</c> is already stored for the
-    /// trip is skipped, so resending a batch after a lost response stores nothing twice. The batch is all or
-    /// nothing: if one point is invalid, no point is stored and the error names the point.
+    /// trip is skipped, so resending a batch after a lost response stores nothing twice. Invalid points are
+    /// rejected one by one: the valid points of the batch are still stored, and the result lists the rejected ones.
+    /// Only a problem with the batch as a whole (empty, too large, not signed in) fails the call.
     /// </summary>
     Task<Result<TrackUploadResultDto, Error>> UploadPointsAsync(
         Guid tripId,

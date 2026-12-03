@@ -19,6 +19,7 @@ internal sealed class TrackPointConfiguration : IEntityTypeConfiguration<TrackPo
         builder.Property(p => p.Longitude).IsRequired();
         builder.Property(p => p.RecordedAt).IsRequired();
         builder.Property(p => p.ReceivedAt).IsRequired();
+        builder.Property(p => p.IsInSimplifiedRoute).IsRequired();
 
         // The database itself guarantees that a point is stored once (NFR-08), even for two overlapping uploads.
         builder.HasIndex(p => new { p.TripId, p.ClientPointId }).IsUnique();

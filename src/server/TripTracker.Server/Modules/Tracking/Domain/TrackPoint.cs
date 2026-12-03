@@ -61,6 +61,12 @@ internal sealed class TrackPoint
     /// <summary>When the server stored the point.</summary>
     public DateTimeOffset ReceivedAt { get; private set; }
 
+    /// <summary>
+    /// Whether the point is kept in the simplified route shown on the map. Set when recording finishes; until then
+    /// every point is <c>false</c>.
+    /// </summary>
+    public bool IsInSimplifiedRoute { get; private set; }
+
     /// <summary>Creates a point, or returns the first validation error.</summary>
     public static Result<TrackPoint, Error> Create(
         Guid tripId,

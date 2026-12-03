@@ -8,13 +8,21 @@ public class TrackingServiceTests
 {
     private readonly TrackingTestBed _bed = new();
 
+    private static void AssertCounts(TrackUploadResultDto result, int received, int stored, int duplicates, int rejected = 0)
+    {
+        Assert.Equal(received, result.Received);
+        Assert.Equal(stored, result.Stored);
+        Assert.Equal(duplicates, result.Duplicates);
+        Assert.Equal(rejected, result.Rejected.Count);
+    }
+
     [Fact]
     public async Task Upload_StoresEveryNewPoint()
     {
         var result = await _bed.UploadAsync(TrackingTestBed.Point(0), TrackingTestBed.Point(1), TrackingTestBed.Point(2));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(new TrackUploadResultDto(3, 3, 0), result.Value);
+        AssertCounts(result.Value, received: 3, stored: 3, duplicates: 0);
         Assert.Equal(3, _bed.Repository.All.Count);
         Assert.All(_bed.Repository.All, p => Assert.Equal(TrackingTestBed.Owner, p.RecordedBy));
     }
@@ -28,8 +36,8 @@ public class TrackingServiceTests
         var first = await _bed.UploadAsync(point);
         var second = await _bed.UploadAsync(point);
 
-        Assert.Equal(new TrackUploadResultDto(1, 1, 0), first.Value);
-        Assert.Equal(new TrackUploadResultDto(1, 0, 1), second.Value);
+        AssertCounts(first.Value, received: 1, stored: 1, duplicates: 0);
+        AssertCounts(second.Value, received: 1, stored: 0, duplicates: 1);
         Assert.Single(_bed.Repository.All);
     }
 
@@ -43,7 +51,7 @@ public class TrackingServiceTests
 
         var result = await _bed.UploadAsync(b, c);
 
-        Assert.Equal(new TrackUploadResultDto(2, 1, 1), result.Value);
+        AssertCounts(result.Value, received: 2, stored: 1, duplicates: 1);
         Assert.Equal(3, _bed.Repository.All.Count);
     }
 
@@ -54,7 +62,7 @@ public class TrackingServiceTests
 
         var result = await _bed.UploadAsync(point, point);
 
-        Assert.Equal(new TrackUploadResultDto(2, 1, 1), result.Value);
+        AssertCounts(result.Value, received: 2, stored: 1, duplicates: 1);
         Assert.Single(_bed.Repository.All);
     }
 
@@ -70,14 +78,66 @@ public class TrackingServiceTests
         Assert.Equal(2, _bed.Repository.All.Count);
     }
 
+    // One bad point must not block the batch (and, in the app, every later point behind it).
     [Fact]
-    public async Task Upload_WithOneInvalidPoint_StoresNothingAndNamesThePoint()
+    public async Task Upload_WithOneInvalidPoint_StoresTheValidOnesAndNamesTheRejected()
     {
-        var result = await _bed.UploadAsync(TrackingTestBed.Point(0), TrackingTestBed.Point(1, latitude: 91));
+        var good = TrackingTestBed.Point(0);
+        var bad = TrackingTestBed.Point(1, latitude: 91);
+        var alsoGood = TrackingTestBed.Point(2);
 
-        ErrorAssert.Fails(result, ErrorType.VALIDATION, "tracking.point.latitude.invalid");
-        Assert.Equal("Points[1].Latitude", result.Error.InvalidField);
+        var result = await _bed.UploadAsync(good, bad, alsoGood);
+
+        Assert.True(result.IsSuccess);
+        AssertCounts(result.Value, received: 3, stored: 2, duplicates: 0, rejected: 1);
+        var rejected = Assert.Single(result.Value.Rejected);
+        Assert.Equal(1, rejected.Index);
+        Assert.Equal(bad.ClientPointId, rejected.ClientPointId);
+        Assert.Equal("tracking.point.latitude.invalid", rejected.Code);
+        Assert.Equal(
+            new[] { good.ClientPointId, alsoGood.ClientPointId },
+            _bed.Repository.All.Select(p => p.ClientPointId));
+    }
+
+    [Fact]
+    public async Task Upload_WithOnlyInvalidPoints_StoresNothingAndRejectsEach()
+    {
+        var result = await _bed.UploadAsync(
+            TrackingTestBed.Point(0, latitude: 91),
+            TrackingTestBed.Point(1, latitude: double.NaN));
+
+        Assert.True(result.IsSuccess);
+        AssertCounts(result.Value, received: 2, stored: 0, duplicates: 0, rejected: 2);
+        Assert.Equal(new[] { 0, 1 }, result.Value.Rejected.Select(r => r.Index));
         Assert.Empty(_bed.Repository.All);
+    }
+
+    [Fact]
+    public async Task Upload_WithAMissingPoint_RejectsItByIndex()
+    {
+        var result = await _bed.UploadAsync(TrackingTestBed.Point(0), null!);
+
+        AssertCounts(result.Value, received: 2, stored: 1, duplicates: 0, rejected: 1);
+        var rejected = Assert.Single(result.Value.Rejected);
+        Assert.Equal(1, rejected.Index);
+        Assert.Equal(Guid.Empty, rejected.ClientPointId);
+        Assert.Equal("value.is.required", rejected.Code);
+    }
+
+    // Every point is counted once: as stored, as a duplicate or as rejected.
+    [Fact]
+    public async Task Upload_MixedBatch_CountsEachPointOnce()
+    {
+        var stored = TrackingTestBed.Point(0);
+        await _bed.UploadAsync(stored);
+        var fresh = TrackingTestBed.Point(1);
+        var future = new TrackPointRequest(Guid.NewGuid(), 50.45, 30.52, null, null, DateTimeOffset.UtcNow.AddHours(1));
+
+        var result = await _bed.UploadAsync(stored, fresh, future);
+
+        AssertCounts(result.Value, received: 3, stored: 1, duplicates: 1, rejected: 1);
+        Assert.Equal("tracking.point.time.in.future", result.Value.Rejected.Single().Code);
+        Assert.Equal(2, _bed.Repository.All.Count);
     }
 
     [Fact]
