@@ -26,10 +26,16 @@ internal sealed class PhotosTestBed
         User = new FakeCurrentUser();
         User.SignInAs(Owner);
 
+        // Both markers belong to Trip; OtherTrip has none, so a marker of Trip is "another trip's marker" there.
+        Markers = new FakeMarkerCheck();
+        Markers.Add(Trip, Marker);
+        Markers.Add(Trip, OtherMarker);
+
         Service = new PhotoService(
             Repository,
             Store,
             new ImageSharpProcessor(),
+            Markers,
             User,
             TimeProvider.System,
             NullLogger<PhotoService>.Instance);
@@ -40,6 +46,8 @@ internal sealed class PhotosTestBed
     public InMemoryObjectStore Store { get; }
 
     public FakeCurrentUser User { get; }
+
+    public FakeMarkerCheck Markers { get; }
 
     public PhotoService Service { get; }
 

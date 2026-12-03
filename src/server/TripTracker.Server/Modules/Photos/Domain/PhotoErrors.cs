@@ -33,6 +33,10 @@ internal static class PhotoErrors
     public static Error Corrupt() =>
         Error.Validation("photo.file.corrupt", "The file is not a valid image", "File");
 
+    // One error for an unknown marker and for a marker of another trip, so it does not reveal other trips' markers.
+    public static Error MarkerInvalid() =>
+        Error.Validation("photo.marker.invalid", "The marker does not exist on this trip", "MarkerId");
+
     public static Error MarkerLimit() =>
         Error.Conflict(
             "photo.marker.limit",
