@@ -8,6 +8,7 @@ import '../../core/api/api_exception.dart';
 import '../../core/api/route_point.dart';
 import '../../core/api/trip.dart';
 import '../../core/api/trip_marker.dart';
+import '../../core/api/upload_result.dart';
 import '../../core/location/location_service.dart';
 import '../../core/tracking/track_point.dart';
 import '../../core/tracking/track_point_buffer.dart';
@@ -185,9 +186,7 @@ class _MapScreenState extends State<MapScreen> {
       final result = await widget.api.uploadTrackPoints(trip.id, batch);
       await widget.buffer.remove(batch.map((p) => p.clientPointId));
       await _refreshCount();
-      _toast(result.duplicates == 0
-          ? 'Sent ${result.stored} points'
-          : 'Sent ${result.stored} points, ${result.duplicates} were already on the server');
+      _toast(_syncMessage(result));
     } on ApiException catch (e) {
       // The points stay in the buffer and go with the next sync.
       _toast(e.message);
@@ -196,6 +195,17 @@ class _MapScreenState extends State<MapScreen> {
         setState(() => _busy = false);
       }
     }
+  }
+
+  static String _syncMessage(UploadResult result) {
+    final parts = ['Sent ${result.stored} points'];
+    if (result.duplicates > 0) {
+      parts.add('${result.duplicates} were already on the server');
+    }
+    if (result.rejected.isNotEmpty) {
+      parts.add('${result.rejected.length} rejected as invalid');
+    }
+    return parts.join(', ');
   }
 
   void _toast(String message) {

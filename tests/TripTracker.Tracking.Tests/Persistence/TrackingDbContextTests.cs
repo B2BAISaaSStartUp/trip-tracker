@@ -54,6 +54,18 @@ public class TrackingDbContextTests
         Assert.True(index.IsUnique);
     }
 
+    // Filled by route simplification later; the column exists from the first migration so no second one is needed.
+    [Fact]
+    public void Model_HasRequiredSimplifiedRouteFlag()
+    {
+        using var db = NewNpgsqlContext();
+
+        var flag = db.Model.FindEntityType(typeof(TrackPoint))!.FindProperty(nameof(TrackPoint.IsInSimplifiedRoute))!;
+
+        Assert.Equal("boolean", flag.GetColumnType());
+        Assert.False(flag.IsNullable);
+    }
+
     [Fact]
     public void ExistingPointsQuery_TranslatesToSql()
     {

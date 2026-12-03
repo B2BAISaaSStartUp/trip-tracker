@@ -44,12 +44,15 @@ internal sealed class TrackingService : ITrackingService, ITrackingTripCleanup
 
         var now = _clock.GetUtcNow();
         var points = new List<TrackPoint>(incoming.Count);
+        var rejected = new List<RejectedTrackPointDto>();
         for (var i = 0; i < incoming.Count; i++)
         {
             var p = incoming[i];
             if (p is null)
             {
-                return Errors.Validation.ValueIsRequired($"Points[{i}]");
+                var missing = Errors.Validation.ValueIsRequired($"Points[{i}]");
+                rejected.Add(new RejectedTrackPointDto(i, Guid.Empty, missing.Code, missing.Message));
+                continue;
             }
 
             var point = TrackPoint.Create(
@@ -64,7 +67,9 @@ internal sealed class TrackingService : ITrackingService, ITrackingTripCleanup
                 now);
             if (point.IsFailure)
             {
-                return AtIndex(point.Error, i);
+                // One bad point must not block the rest of the batch: it is reported and skipped.
+                rejected.Add(new RejectedTrackPointDto(i, p.ClientPointId, point.Error.Code, point.Error.Message));
+                continue;
             }
 
             points.Add(point.Value);
@@ -74,8 +79,8 @@ internal sealed class TrackingService : ITrackingService, ITrackingTripCleanup
         // The first copy wins.
         var unique = points.DistinctBy(p => p.ClientPointId).ToList();
 
-        var stored = await _repository.AddNewAsync(tripId, unique, ct);
-        return new TrackUploadResultDto(incoming.Count, stored, incoming.Count - stored);
+        var stored = unique.Count == 0 ? 0 : await _repository.AddNewAsync(tripId, unique, ct);
+        return new TrackUploadResultDto(incoming.Count, stored, points.Count - stored, rejected);
     }
 
     public async Task<Result<IReadOnlyList<TrackPointDto>, Error>> GetRouteAsync(Guid tripId, CancellationToken ct)
@@ -100,12 +105,5 @@ internal sealed class TrackingService : ITrackingService, ITrackingTripCleanup
     {
         await _repository.RemoveAllForTripAsync(tripId, ct);
         return UnitResult.Success<Error>();
-    }
-
-    /// <summary>Points a validation error at the batch item that caused it, e.g. <c>Points[3].Latitude</c>.</summary>
-    private static Error AtIndex(Error error, int index)
-    {
-        var field = error.InvalidField is null ? $"Points[{index}]" : $"Points[{index}].{error.InvalidField}";
-        return Error.Validation(error.Code, $"Points[{index}]: {error.Message}", field);
     }
 }

@@ -25,6 +25,10 @@
 
 Додано міграцію Markers (`InitialMarkers`) за тим самим зразком: `MarkersDatabaseMigrator`, фабрика контексту для `dotnet ef`, історія міграцій у `markers.__ef_migrations_history`.
 
+## Оновлення (TT-27)
+
+Додано міграцію Tracking (`InitialTracking`) за тим самим зразком. Без міграції лишається лише Trips (TT-33).
+
 ## Наслідки
 
 - Для збирання потрібен .NET SDK 9.

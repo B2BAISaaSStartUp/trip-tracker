@@ -150,7 +150,7 @@ void main() {
       tokenStore: MemoryTokenStore('jwt-123'),
       httpClient: MockClient((request) async {
         sent = request;
-        return _json(_ok({'received': 1, 'stored': 1, 'duplicates': 0}));
+        return _json(_ok({'received': 1, 'stored': 1, 'duplicates': 0, 'rejected': <Object>[]}));
       }),
     );
 
@@ -173,5 +173,49 @@ void main() {
     expect(point['latitude'], 50.45);
     expect(point['recordedAt'], '2026-07-12T09:00:00.000Z');
     expect(result.stored, 1);
+    expect(result.rejected, isEmpty);
+  });
+
+  test('uploadTrackPoints reads the points the server rejected', () async {
+    final client = HttpApiClient(
+      baseUrl: 'http://10.0.2.2:5183',
+      tokenStore: MemoryTokenStore('jwt-123'),
+      httpClient: MockClient((request) async => _json(_ok({
+            'received': 2,
+            'stored': 1,
+            'duplicates': 0,
+            'rejected': [
+              {
+                'index': 1,
+                'clientPointId': 'point-2',
+                'code': 'tracking.point.latitude.invalid',
+                'message': 'Latitude must be between -90 and 90',
+              },
+            ],
+          }))),
+    );
+
+    final result = await client.uploadTrackPoints('trip-1', [
+      TrackPoint(
+        clientPointId: 'point-1',
+        tripId: 'trip-1',
+        latitude: 50.45,
+        longitude: 30.52,
+        recordedAt: DateTime.utc(2026, 7, 12, 9),
+      ),
+      TrackPoint(
+        clientPointId: 'point-2',
+        tripId: 'trip-1',
+        latitude: 91,
+        longitude: 30.52,
+        recordedAt: DateTime.utc(2026, 7, 12, 9, 1),
+      ),
+    ]);
+
+    expect(result.stored, 1);
+    final rejected = result.rejected.single;
+    expect(rejected.index, 1);
+    expect(rejected.clientPointId, 'point-2');
+    expect(rejected.code, 'tracking.point.latitude.invalid');
   });
 }

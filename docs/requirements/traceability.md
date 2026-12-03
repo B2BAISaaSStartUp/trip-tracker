@@ -4,7 +4,7 @@
 
 Станом на 01.12.2026.
 
-> **Важливо.** Стани визначено за кодом, а не за запуском на реальних даних. Міграції EF Core є в Identity, Photos, Profile і Markers; API застосовує їх під час запуску (`Database:MigrateOnStartup`). Trips і Tracking міграцій ще не мають, тому їхні функції на новій базі не працюватимуть, доки таблиці не створено.
+> **Важливо.** Стани визначено за кодом, а не за запуском на реальних даних. Міграції EF Core є в Identity, Photos, Profile, Markers і Tracking; API застосовує їх під час запуску (`Database:MigrateOnStartup`). Trips міграцій ще не має, тому його функції на новій базі не працюватимуть, доки таблиці не створено.
 
 ## Як визначено стан
 
@@ -48,7 +48,7 @@
 | FR-08 | Список подорожей | виконано | частково | частково | частково | Веб: 20 найновіших без пошуку й сортування. Мобільний: до 100 найновіших без пошуку й сортування, типово демо-дані, без входу |
 | FR-09 | Інтерактивна карта | — | не розпочато | частково | частково | Є карта OpenStreetMap із жестами; супутникового шару немає |
 | FR-10 | Ручна побудова маршруту | не розпочато | — | не розпочато | не розпочато | Record point записує поточну позицію, а не точку, вибрану на карті |
-| FR-11 | Запис маршруту за GPS | частково | — | частково | частково | Є приймання без дублікатів, запис точки за натискання та ручна синхронізація; немає фонового запису, фільтрів, спрощення; `track/finish` — заготовка |
+| FR-11 | Запис маршруту за GPS | частково | — | частково | частково | Є приймання без дублікатів із поодиноким відхиленням недійсних точок, запис точки за натискання та ручна синхронізація; немає фонового запису, фільтрів, спрощення; `track/finish` — заготовка |
 | FR-12 | Статистика маршруту | не розпочато | не розпочато | частково | частково | Показано лише тривалість подорожі в днях за її датами; довжини в км немає |
 | FR-13 | Загальна карта | не розпочато | не розпочато | не розпочато | не розпочато | |
 | FR-14 | Створення позначки | виконано | — | не розпочато | частково | Застосунок лише показує позначки (категорії й дата відвідування вже читаються з API) |
@@ -79,7 +79,7 @@
 | FR-08 | Trips | `GET /api/trips` | `TripServiceTests`, `TripListValidationTests`, `TripsDbContextTests`, `TripsPageTests`, `ApiClientTests`, `trips_screen_test.dart`, `http_api_client_test.dart` |
 | FR-09 | клієнти | — | — |
 | FR-10 | — | — | — |
-| FR-11 | Tracking | `POST /api/trips/{tripId}/track/points`, `POST /api/trips/{tripId}/track/finish` | `TrackingServiceTests`, `TrackPointTests`, `TrackingDbContextTests`, `track_point_buffer_test.dart`, `http_api_client_test.dart` |
+| FR-11 | Tracking | `POST /api/trips/{tripId}/track/points`, `POST /api/trips/{tripId}/track/finish` | `TrackingServiceTests`, `TrackPointTests`, `TrackingDbContextTests`, `TrackingMigrationsTests`, `track_point_buffer_test.dart`, `http_api_client_test.dart` |
 | FR-12 | клієнти | — | `trip_details_screen_test.dart` |
 | FR-13 | — | — | — |
 | FR-14 | Markers | `POST /api/trips/{tripId}/markers` | `MarkerServiceTests`, `MarkerContractTests`, `MarkerTests`, `MarkersDbContextTests`, `MarkersMigrationsTests` |

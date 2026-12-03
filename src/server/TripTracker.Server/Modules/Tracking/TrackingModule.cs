@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using TripTracker.Tracking.Application;
 using TripTracker.Tracking.Contracts;
+using TripTracker.SharedKernel.TripTracker.Core;
 using TripTracker.Tracking.Persistence;
 
 namespace TripTracker.Tracking;
@@ -13,6 +14,8 @@ public static class TrackingModule
 {
     /// <summary>Name of the connection string used by the Tracking module.</summary>
     public const string ConnectionStringName = "Tracking";
+
+    internal const string MigrationsHistoryTable = "__ef_migrations_history";
 
     /// <summary>
     /// Registers Tracking services. Reads <c>ConnectionStrings:Tracking</c> from configuration
@@ -29,14 +32,26 @@ public static class TrackingModule
                 $"Connection string 'ConnectionStrings:{ConnectionStringName}' is not configured.");
         }
 
-        services.AddDbContext<TrackingDbContext>(options => options.UseNpgsql(connectionString));
+        Register(
+            services,
+            db => db.UseNpgsql(
+                connectionString,
+                npgsql => npgsql.MigrationsHistoryTable(MigrationsHistoryTable, TrackingDbContext.SchemaName)));
+
+        services.AddScoped<IDatabaseMigrator, TrackingDatabaseMigrator>();
+
+        return services;
+    }
+
+    /// <summary>Wires everything except the database provider, which tests replace with an in-memory one.</summary>
+    internal static void Register(IServiceCollection services, Action<DbContextOptionsBuilder> configureDatabase)
+    {
+        services.AddDbContext<TrackingDbContext>(configureDatabase);
         services.AddScoped<ITrackPointRepository, TrackPointRepository>();
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<TrackingService>();
         services.AddScoped<ITrackingService>(provider => provider.GetRequiredService<TrackingService>());
         services.AddScoped<ITrackingTripCleanup>(provider => provider.GetRequiredService<TrackingService>());
-
-        return services;
     }
 }
