@@ -13,7 +13,7 @@
 
 API та веб-клієнт не входять до Compose: локально їх запускають командою `dotnet run`. Усі порти доступні лише на `127.0.0.1`. Загальну схему показано на [діаграмі локального розгортання](../../docs/architecture/diagrams/README.md#діаграма-3-локальне-розгортання).
 
-> **Обмеження.** Compose створює лише схеми, а таблиці створюють міграції EF Core, які API застосовує під час запуску (`Database:MigrateOnStartup`). Станом на TT-20 міграції мають Identity, Photos і Profile; Trips, Tracking і Markers отримають їх у TT-33, TT-26 і TT-27.
+> **Обмеження.** Compose створює лише схеми, а таблиці створюють міграції EF Core, які API застосовує під час запуску (`Database:MigrateOnStartup`). Міграції мають Identity, Photos, Profile (TT-20) і Markers (TT-26); Trips і Tracking отримають їх у TT-33 і TT-27.
 
 ## Швидкий старт
 
@@ -86,7 +86,7 @@ docker compose exec postgres psql -U triptracker -d triptracker -c "\dn"
 docker compose exec postgres psql -U triptracker -d triptracker -c "\dt identity.*"
 ```
 
-**Нова міграція.** Змінили модель — створіть міграцію з кореня репозиторію (рядок підключення передається змінною середовища, див. фабрику контексту; `<Модуль>` — `Identity`, `Photos` або `Profile`):
+**Нова міграція.** Змінили модель — створіть міграцію з кореня репозиторію (рядок підключення передається змінною середовища, див. фабрику контексту; `<Модуль>` — `Identity`, `Photos`, `Profile` або `Markers`):
 
 ```bash
 export ConnectionStrings__<Модуль>="Host=localhost;Database=triptracker;Username=triptracker;Password=<пароль з .env>"

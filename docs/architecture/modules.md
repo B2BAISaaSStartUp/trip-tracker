@@ -13,7 +13,7 @@
 | [Identity](#identity) | Облікові записи та вхід | Рудика М. М. | Працює; відновлення пароля немає | 110 |
 | [Trips](#trips) | Подорожі та доступ до них | Дикий Д. М. | Реалізовано заплановані операції з подорожами | 85 |
 | [Tracking](#tracking) | Точки маршруту | Хижняк А. С. | Частково: завершення запису — заготовка | 32 |
-| [Markers](#markers) | Позначки на карті | Хижняк А. С. | Частково відносно FR-14 | 28 |
+| [Markers](#markers) | Позначки на карті | Хижняк А. С. | Працює; схема створюється міграцією | 47 |
 | [Photos](#photos) | Фото подорожі | Рудика М. М. | Працює з обмеженнями | 80 |
 | [Profile](#profile) | Профіль користувача | Дикий Д. М. | Частково відносно FR-05 | 77 |
 | [Administration](#administration) | Адміністрування | Дикий Д. М. | Лише серверна частина | 19 |
@@ -143,12 +143,14 @@
 **Стан і обмеження:**
 
 - назва — до 200 символів, опис — до 2000;
-- дати відвідування, яку вимагає FR-14, позначка не має;
-- категорії в коді: `Other`, `Sight`, `Food`, `Accommodation`, `Nature`, `Transport`. FR-14 передбачає житло, їжу, пам'ятку, природу та інше, тобто `Transport` у вимозі немає;
+- дата відвідування необов'язкова: `visitDate` у форматі `yyyy-MM-dd` або `null`; у `PUT` відсутня дата очищує поле;
+- категорії за FR-14 передаються рядком: `Lodging` (житло), `Food` (їжа), `Landmark` (пам'ятка), `Nature` (природа), `Other` (інше). Інша назва, зокрема `Transport`, відхиляється з 400;
+- символ NUL у назві чи описі відхиляється з 400 (PostgreSQL не зберігає його в тексті);
+- схему `markers` створює міграція `InitialMarkers` (`MarkersDatabaseMigrator`), історія міграцій — у `markers.__ef_migrations_history`;
 - після видалення позначки її фото лишаються в галереї подорожі без прив'язки;
 - мобільний застосунок лише показує позначки.
 
-**Тести:** [TripTracker.Markers.Tests](../../tests/TripTracker.Markers.Tests/) — `MarkerServiceTests`, `MarkerTests`, `MarkersDbContextTests`, `MarkersModuleTests`, `ModuleBoundaryTests`.
+**Тести:** [TripTracker.Markers.Tests](../../tests/TripTracker.Markers.Tests/) — `MarkerServiceTests`, `MarkerContractTests`, `MarkerTests`, `MarkersDbContextTests`, `MarkersMigrationsTests`, `MarkersModuleTests`, `ModuleBoundaryTests`.
 
 ## Photos
 

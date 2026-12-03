@@ -17,7 +17,7 @@ public class MarkerServiceTests
         Assert.True(created.IsSuccess);
         Assert.Equal(MarkersTestBed.Trip, created.Value.TripId);
         Assert.Equal("Old Town", created.Value.Title);
-        Assert.Equal(MarkerCategory.Sight, created.Value.Category);
+        Assert.Equal(MarkerCategory.Landmark, created.Value.Category);
         Assert.Equal(MarkersTestBed.Owner, _bed.Repository.All.Single().CreatedBy);
         Assert.Contains(list.Value, m => m.Id == created.Value.Id);
     }

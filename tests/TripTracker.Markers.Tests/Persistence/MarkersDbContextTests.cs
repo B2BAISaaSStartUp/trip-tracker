@@ -18,7 +18,16 @@ public class MarkersDbContextTests
         new(new DbContextOptionsBuilder<MarkersDbContext>().UseInMemoryDatabase(name).Options);
 
     private static Marker NewMarker(Guid tripId, string title = "Old Town") =>
-        Marker.Create(tripId, Guid.NewGuid(), title, "Meet here", MarkerCategory.Food, 50.45, 30.52, DateTimeOffset.UtcNow).Value;
+        Marker.Create(
+            tripId,
+            Guid.NewGuid(),
+            title,
+            "Meet here",
+            MarkerCategory.Food,
+            50.45,
+            30.52,
+            new DateOnly(2026, 7, 14),
+            DateTimeOffset.UtcNow).Value;
 
     [Fact]
     public void Model_UsesMarkersSchemaTitleColumnAndTextCategory()
@@ -31,6 +40,17 @@ public class MarkersDbContextTests
         Assert.Equal("markers", entity.GetTableName());
         Assert.Equal("title", entity.FindProperty(Marker.TitleFieldName)!.GetColumnName());
         Assert.Equal(typeof(string), entity.FindProperty(nameof(Marker.Category))!.GetProviderClrType());
+    }
+
+    [Fact]
+    public void Model_StoresVisitDateAsOptionalDate()
+    {
+        using var db = NewNpgsqlContext();
+
+        var visitDate = db.Model.FindEntityType(typeof(Marker))!.FindProperty(nameof(Marker.VisitDate))!;
+
+        Assert.Equal("date", visitDate.GetColumnType());
+        Assert.True(visitDate.IsNullable);
     }
 
     [Fact]
@@ -63,6 +83,7 @@ public class MarkersDbContextTests
         Assert.Equal("Old Town", loaded.Title.Value);
         Assert.Equal("Meet here", loaded.Description);
         Assert.Equal(MarkerCategory.Food, loaded.Category);
+        Assert.Equal(new DateOnly(2026, 7, 14), loaded.VisitDate);
         Assert.Equal(tripId, loaded.TripId);
     }
 

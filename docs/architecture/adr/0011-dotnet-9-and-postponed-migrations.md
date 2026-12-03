@@ -21,6 +21,10 @@
 
 Міграції Identity, Photos і Profile додано; API застосовує їх під час запуску, якщо `Database:MigrateOnStartup` = `true` (`IDatabaseMigrator` у SharedKernel, `DatabaseMigrationService` в Api). Міграції Trips, Tracking і Markers додають TT-33, TT-26 і TT-27. Решта розділу «Наслідки» описує стан до цієї зміни.
 
+## Оновлення (TT-26)
+
+Додано міграцію Markers (`InitialMarkers`) за тим самим зразком: `MarkersDatabaseMigrator`, фабрика контексту для `dotnet ef`, історія міграцій у `markers.__ef_migrations_history`.
+
 ## Наслідки
 
 - Для збирання потрібен .NET SDK 9.

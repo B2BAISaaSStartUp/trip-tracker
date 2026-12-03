@@ -121,9 +121,10 @@ void main() {
                   'tripId': 'trip-1',
                   'title': 'Hoverla summit',
                   'description': null,
-                  'category': 'Sight',
+                  'category': 'Landmark',
                   'latitude': 48.16,
                   'longitude': 24.5,
+                  'visitDate': '2026-07-13',
                   'createdAt': '2026-07-13T07:00:00+00:00',
                   'updatedAt': '2026-07-13T07:00:00+00:00',
                 },
@@ -138,7 +139,8 @@ void main() {
     expect(route.single.latitude, 48.16);
     expect(route.single.recordedAt, DateTime.utc(2026, 7, 13, 7));
     expect(markers.single.title, 'Hoverla summit');
-    expect(markers.single.category, MarkerCategory.sight);
+    expect(markers.single.category, MarkerCategory.landmark);
+    expect(markers.single.visitDate, DateTime(2026, 7, 13));
   });
 
   test('uploadTrackPoints posts the batch in the Tracking module format', () async {
