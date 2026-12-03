@@ -46,12 +46,16 @@ public sealed class TripTrackController : ApplicationController
         return await _tracking.UploadPointsAsync(tripId, request, ct);
     }
 
-    /// <summary>Returns the route of a trip, oldest point first.</summary>
+    /// <summary>
+    /// Returns the route of a trip, oldest point first. With <c>simplified=true</c>, the route simplified at the last
+    /// finish (within 50 m of every point), for drawing on the map.
+    /// </summary>
     [HttpGet("~/api/trips/{tripId:guid}/track")]
     [AllowAnonymous]
     public async Task<EndpointResult<IReadOnlyList<TrackPointDto>>> GetRoute(
         Guid tripId,
         [FromQuery] string? shareToken,
+        [FromQuery] bool simplified,
         CancellationToken ct)
     {
         var access = await CheckAsync(tripId, shareToken, TripAccessKind.Read, ct);
@@ -60,10 +64,29 @@ public sealed class TripTrackController : ApplicationController
             return EndpointResult<IReadOnlyList<TrackPointDto>>.FromErrors(access.Error.ToErrorList());
         }
 
-        return await _tracking.GetRouteAsync(tripId, ct);
+        return simplified
+            ? await _tracking.GetSimplifiedRouteAsync(tripId, ct)
+            : await _tracking.GetRouteAsync(tripId, ct);
     }
 
-    /// <summary>Marks the end of route recording (stub for now).</summary>
+    /// <summary>Length, point count and first and last recording times of the route.</summary>
+    [HttpGet("~/api/trips/{tripId:guid}/track/summary")]
+    [AllowAnonymous]
+    public async Task<EndpointResult<TrackSummaryDto>> GetSummary(
+        Guid tripId,
+        [FromQuery] string? shareToken,
+        CancellationToken ct)
+    {
+        var access = await CheckAsync(tripId, shareToken, TripAccessKind.Read, ct);
+        if (access.IsFailure)
+        {
+            return EndpointResult<TrackSummaryDto>.FromErrors(access.Error.ToErrorList());
+        }
+
+        return await _tracking.GetSummaryAsync(tripId, ct);
+    }
+
+    /// <summary>Marks the end of route recording and simplifies the route. Safe to repeat.</summary>
     [HttpPost("~/api/trips/{tripId:guid}/track/finish")]
     [Authorize]
     public async Task<EndpointResult> Finish(Guid tripId, CancellationToken ct)

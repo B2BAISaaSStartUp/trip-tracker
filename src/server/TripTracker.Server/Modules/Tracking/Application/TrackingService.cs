@@ -86,24 +86,72 @@ internal sealed class TrackingService : ITrackingService, ITrackingTripCleanup
     public async Task<Result<IReadOnlyList<TrackPointDto>, Error>> GetRouteAsync(Guid tripId, CancellationToken ct)
     {
         var points = await _repository.ListByTripAsync(tripId, ct);
-
-        IReadOnlyList<TrackPointDto> dtos = points.Select(p => p.ToDto()).ToList();
-        return Result.Success<IReadOnlyList<TrackPointDto>, Error>(dtos);
+        return ToDtos(points);
     }
 
-    public Task<UnitResult<Error>> FinishRecordingAsync(Guid tripId, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<TrackPointDto>, Error>> GetSimplifiedRouteAsync(Guid tripId, CancellationToken ct)
     {
-        // STUB: nothing to finalize yet. Route summary and simplification will be added here.
-        UnitResult<Error> result = _currentUser.IsAuthenticated
-            ? UnitResult.Success<Error>()
-            : TrackingErrors.NotAuthenticated();
+        var points = await _repository.ListSimplifiedByTripAsync(tripId, ct);
+        if (points.Count == 0)
+        {
+            // Never finished: nothing is marked yet, so the full route is the best answer.
+            points = await _repository.ListByTripAsync(tripId, ct);
+        }
 
-        return Task.FromResult(result);
+        return ToDtos(points);
+    }
+
+    public async Task<Result<TrackSummaryDto, Error>> GetSummaryAsync(Guid tripId, CancellationToken ct)
+    {
+        var points = await _repository.ListByTripAsync(tripId, ct);
+        if (points.Count == 0)
+        {
+            return new TrackSummaryDto(0, 0, null, null);
+        }
+
+        var meters = RouteGeometry.LengthMeters(points.Select(p => (p.Latitude, p.Longitude)).ToList());
+        return new TrackSummaryDto(
+            Math.Round(meters / 1000, 3),
+            points.Count,
+            points[0].RecordedAt,
+            points[^1].RecordedAt);
+    }
+
+    public async Task<UnitResult<Error>> FinishRecordingAsync(Guid tripId, CancellationToken ct)
+    {
+        if (!_currentUser.IsAuthenticated)
+        {
+            return TrackingErrors.NotAuthenticated();
+        }
+
+        // Recomputed from all points every time, so finishing again after a late upload is safe.
+        var points = await _repository.ListByTripForChangeAsync(tripId, ct);
+        if (points.Count == 0)
+        {
+            return UnitResult.Success<Error>();
+        }
+
+        var keep = RouteGeometry.Simplify(
+            points.Select(p => (p.Latitude, p.Longitude)).ToList(),
+            RouteGeometry.SimplificationToleranceMeters);
+        for (var i = 0; i < points.Count; i++)
+        {
+            points[i].SetInSimplifiedRoute(keep[i]);
+        }
+
+        await _repository.SaveChangesAsync(ct);
+        return UnitResult.Success<Error>();
     }
 
     public async Task<UnitResult<Error>> DeleteAllForTripAsync(Guid tripId, CancellationToken ct)
     {
         await _repository.RemoveAllForTripAsync(tripId, ct);
         return UnitResult.Success<Error>();
+    }
+
+    private static Result<IReadOnlyList<TrackPointDto>, Error> ToDtos(IReadOnlyList<TrackPoint> points)
+    {
+        IReadOnlyList<TrackPointDto> dtos = points.Select(p => p.ToDto()).ToList();
+        return Result.Success<IReadOnlyList<TrackPointDto>, Error>(dtos);
     }
 }

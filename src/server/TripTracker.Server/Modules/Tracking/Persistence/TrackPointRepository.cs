@@ -52,13 +52,16 @@ internal sealed class TrackPointRepository : ITrackPointRepository
     }
 
     public async Task<IReadOnlyList<TrackPoint>> ListByTripAsync(Guid tripId, CancellationToken ct) =>
-        await _db.TrackPoints
-            .AsNoTracking()
-            .Where(p => p.TripId == tripId)
-            .OrderBy(p => p.RecordedAt)
-            .ThenBy(p => p.ReceivedAt)
-            .ThenBy(p => p.Id)
+        await InRouteOrder(_db.TrackPoints.AsNoTracking().Where(p => p.TripId == tripId)).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<TrackPoint>> ListSimplifiedByTripAsync(Guid tripId, CancellationToken ct) =>
+        await InRouteOrder(_db.TrackPoints.AsNoTracking().Where(p => p.TripId == tripId && p.IsInSimplifiedRoute))
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<TrackPoint>> ListByTripForChangeAsync(Guid tripId, CancellationToken ct) =>
+        await InRouteOrder(_db.TrackPoints.Where(p => p.TripId == tripId)).ToListAsync(ct);
+
+    public Task SaveChangesAsync(CancellationToken ct) => _db.SaveChangesAsync(ct);
 
     public async Task RemoveAllForTripAsync(Guid tripId, CancellationToken ct)
     {
@@ -66,6 +69,10 @@ internal sealed class TrackPointRepository : ITrackPointRepository
         _db.TrackPoints.RemoveRange(points);
         await _db.SaveChangesAsync(ct);
     }
+
+    /// <summary>The route order: by recording time, ties broken the same way every time.</summary>
+    internal static IQueryable<TrackPoint> InRouteOrder(IQueryable<TrackPoint> points) =>
+        points.OrderBy(p => p.RecordedAt).ThenBy(p => p.ReceivedAt).ThenBy(p => p.Id);
 
     private static bool IsUniqueViolation(DbUpdateException e) =>
         e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };

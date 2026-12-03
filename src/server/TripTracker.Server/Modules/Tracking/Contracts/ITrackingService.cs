@@ -25,8 +25,19 @@ public interface ITrackingService
     Task<Result<IReadOnlyList<TrackPointDto>, Error>> GetRouteAsync(Guid tripId, CancellationToken ct);
 
     /// <summary>
-    /// STUB: marks the end of route recording. Today it only checks that the caller is signed in; route summary
-    /// (distance, duration) and simplification will be added here later without changing the signature.
+    /// Returns the route simplified at the last <see cref="FinishRecordingAsync"/>: within 50 m of every recorded
+    /// point, oldest point first. Points uploaded after that finish are not in it until the next finish. A route
+    /// that was never finished is returned in full.
+    /// </summary>
+    Task<Result<IReadOnlyList<TrackPointDto>, Error>> GetSimplifiedRouteAsync(Guid tripId, CancellationToken ct);
+
+    /// <summary>Length, point count and first and last recording times of the route (FR-12).</summary>
+    Task<Result<TrackSummaryDto, Error>> GetSummaryAsync(Guid tripId, CancellationToken ct);
+
+    /// <summary>
+    /// Marks the end of route recording: simplifies the route (Douglas-Peucker, 50 m) for
+    /// <see cref="GetSimplifiedRouteAsync"/>. Safe to call again, for example after points that arrived late; each
+    /// call works from every stored point.
     /// </summary>
     Task<UnitResult<Error>> FinishRecordingAsync(Guid tripId, CancellationToken ct);
 }
