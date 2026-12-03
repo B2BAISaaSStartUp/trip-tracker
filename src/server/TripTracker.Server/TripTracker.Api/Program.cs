@@ -9,6 +9,7 @@ using TripTracker.Identity;
 using TripTracker.Markers;
 using TripTracker.Markers.Contracts;
 using TripTracker.Photos;
+using TripTracker.Photos.Contracts;
 using TripTracker.Profile;
 using TripTracker.Profile.Contracts;
 using TripTracker.SharedKernel.TripTracker.Core;
@@ -61,6 +62,9 @@ builder.Services.AddScoped<ITripDeletionHook, TrackingTripDeletionHook>();
 
 // Deleting a trip also deletes its markers (FR-07).
 builder.Services.AddScoped<ITripDeletionHook, MarkersTripDeletionHook>();
+
+// A photo can be attached only to a marker of its own trip (FR-16).
+builder.Services.AddScoped<IMarkerCheck, MarkersMarkerCheck>();
 
 // Deleting a marker keeps its photos in the trip gallery.
 builder.Services.AddScoped<IMarkerDeletionHook, PhotoMarkerDeletionHook>();

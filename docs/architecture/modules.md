@@ -160,7 +160,7 @@
 Завантаження, список, отримання, прив'язка до позначки та видалення фото; мініатюри; обробка EXIF; підрахунок обсягу сховища.
 
 - **Код:** [Modules/Photos](../../src/server/TripTracker.Server/Modules/Photos/).
-- **Публічні контракти:** `IPhotoService`, `IPhotoTripCleanup`, `IPhotoStorageUsage`, `PhotoUploadRequest`, `PhotoContent`, `PhotoVariant`, `PhotoLimits`.
+- **Публічні контракти:** `IPhotoService`, `IPhotoTripCleanup`, `IPhotoStorageUsage`, `IMarkerCheck`, `PhotoUploadRequest`, `PhotoContent`, `PhotoVariant`, `PhotoLimits`.
 - **Клас реєстрації:** `PhotosModule`.
 - **Схема БД:** `photos`; файли — в S3-сумісному сховищі.
 - **Контролер:** [TripPhotosController](../../src/server/TripTracker.Server/TripTracker.Api/Controllers/TripPhotosController.cs).
@@ -180,7 +180,7 @@
 - автор завантаження отримує оригінал і координати з EXIF; інші отримують копію без EXIF, а координат у списку не бачать;
 - для HEIC немає мініатюри та читання EXIF; оригінал HEIC отримує лише автор;
 - координати з EXIF зберігаються, але пропозиції прив'язати фото до найближчої позначки (FR-17) немає;
-- ідентифікатор позначки не перевіряється під час завантаження та призначення.
+- позначка, до якої прив'язують фото, має існувати в тій самій подорожі: інакше 400 `photo.marker.invalid`, однаково для невідомої позначки й позначки іншої подорожі. Перевірку виконує інтерфейс `IMarkerCheck`, який Photos оголошує, а проєкт Api реалізує адаптером `MarkersMarkerCheck` через `IMarkerService`. Відв'язування (`null`) і лишення фото на тій самій позначці перевірки не потребують.
 
 **Тести:** [TripTracker.Photos.Tests](../../tests/TripTracker.Photos.Tests/) — `PhotoUploadTests`, `PhotoReadTests`, `PhotoChangeTests`, `PhotoStorageUsageTests`, `ImageFormatDetectorTests`, `ImageSharpProcessorTests`, `PhotosDbContextTests`, `PhotosModuleTests`, `ModuleBoundaryTests`.
 

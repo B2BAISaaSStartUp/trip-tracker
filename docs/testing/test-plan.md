@@ -160,6 +160,7 @@ dotnet tool install dotnet-reportgenerator-globaltool --tool-path TestResults/to
 | Identity | NUL у пошті й імені дає 400, а не 500 | `Register_WithANulCharacter_ReturnsValidationError`, `Login_WithANulCharacterInTheEmail_ReturnsUnauthorized` |
 | Photos | Відхилення неправильного формату або завеликого файла | `Upload_OfATextFile_IsRejectedAsUnsupported`, `Upload_LargerThanTheLimit_ByDeclaredLength_IsRejected`, `Upload_LargerThanTheLimit_EvenWhenTheDeclaredLengthLies_IsRejected` |
 | Photos | Збереження в тестовому сховищі | `Upload_Jpeg_StoresTheOriginalAndAThumbnail` |
+| Photos | Фото з позначкою іншої подорожі або невідомою відхиляється при завантаженні й призначенні; відв'язування не потребує перевірки; адаптер і відсутність циклу залежностей | `Upload_ToAMarkerOfAnotherTrip_IsRefused_AndStoresNothing`, `AssignMarker_ToAnUnknownMarker_IsRefused_AndKeepsThePhotoWhereItWas`, `MarkersMarkerCheckTests` |
 | Tracking | Повторно надіслана точка не зберігається вдруге | `Upload_ResentPoint_IsNotStoredTwice` |
 | Markers | Позначка без назви не створюється | `Create_WithoutTitle_IsRejectedAndNothingIsStored` |
 | Profile | Задовге ім'я відхиляється | Довжину імені перевіряє Identity: `ChangeOwn_WithATooLongName_IsAValidationError_AndKeepsTheOldName`. Profile передає цю помилку далі: `Update_WhenTheAccountRejectsTheName_PassesTheErrorOn_AndKeepsTheOldBio` |

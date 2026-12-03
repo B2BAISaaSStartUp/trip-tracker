@@ -53,7 +53,7 @@
 | FR-13 | Загальна карта | не розпочато | не розпочато | не розпочато | не розпочато | |
 | FR-14 | Створення позначки | виконано | — | не розпочато | частково | Застосунок лише показує позначки (категорії й дата відвідування вже читаються з API) |
 | FR-15 | Редагування позначки | виконано | — | не розпочато | частково | |
-| FR-16 | Фото до позначки | виконано | — | не розпочато | частково | Ідентифікатор позначки не перевіряється |
+| FR-16 | Фото до позначки | виконано | — | не розпочато | частково | Позначка має бути в тій самій подорожі |
 | FR-17 | Автоматичне розміщення фото | частково | — | не розпочато | частково | Координати читаються з EXIF JPEG і PNG; пропозиції позначки немає |
 | FR-18 | Галерея подорожі | виконано | не розпочато | не розпочато | частково | Координати фото бачить лише автор; інші мають прив'язку до позначки |
 | FR-19 | Рівні доступу | виконано | — | не розпочато | частково | Застосунок лише показує рівень доступу |
@@ -84,7 +84,7 @@
 | FR-13 | — | — | — |
 | FR-14 | Markers | `POST /api/trips/{tripId}/markers` | `MarkerServiceTests`, `MarkerContractTests`, `MarkerTests`, `MarkersDbContextTests`, `MarkersMigrationsTests` |
 | FR-15 | Markers, Photos | `PUT`, `DELETE /api/trips/{tripId}/markers/{markerId}` | `MarkerServiceTests`, `MarkerTests` |
-| FR-16 | Photos | `POST /api/trips/{tripId}/photos`, `PUT /api/trips/{tripId}/photos/{photoId}/marker`, `DELETE /api/trips/{tripId}/photos/{photoId}` | `PhotoUploadTests`, `PhotoChangeTests`, `ImageFormatDetectorTests`, `PhotosDbContextTests` |
+| FR-16 | Photos | `POST /api/trips/{tripId}/photos`, `PUT /api/trips/{tripId}/photos/{photoId}/marker`, `DELETE /api/trips/{tripId}/photos/{photoId}` | `PhotoUploadTests`, `PhotoChangeTests`, `MarkersMarkerCheckTests`, `ImageFormatDetectorTests`, `PhotosDbContextTests` |
 | FR-17 | Photos | `POST /api/trips/{tripId}/photos` | `PhotoUploadTests`, `ImageSharpProcessorTests` |
 | FR-18 | Photos | `GET /api/trips/{tripId}/photos`, `GET …/photos/{photoId}/file`, `GET …/photos/{photoId}/thumbnail` | `PhotoReadTests`, `ImageSharpProcessorTests` |
 | FR-19 | Trips | `PUT /api/trips/{id}/access-level` | `TripServiceTests`, `TripAccessTests`, `TripTests` |

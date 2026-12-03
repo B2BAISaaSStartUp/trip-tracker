@@ -25,7 +25,7 @@ public static class PhotosModule
     /// <summary>
     /// Registers Photos services. Reads <c>ConnectionStrings:Photos</c> and <c>Photos:Storage</c> (endpoint,
     /// access key, secret key, bucket) from configuration - user secrets or environment variables in development;
-    /// never commit the keys. The host must also register <c>ICurrentUser</c>.
+    /// never commit the keys. The host must also register <c>ICurrentUser</c> and <see cref="IMarkerCheck"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">The connection string or the storage settings are missing or invalid.</exception>
     public static IServiceCollection AddPhotosModule(this IServiceCollection services, IConfiguration configuration)

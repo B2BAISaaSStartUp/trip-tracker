@@ -64,6 +64,7 @@ public class PhotosModuleTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<ICurrentUser>(new FakeCurrentUser());
+        services.AddSingleton<IMarkerCheck>(new FakeMarkerCheck());
         services.AddPhotosModule(Config(ValidSettings()));
 
         using var provider = services.BuildServiceProvider(validateScopes: true);
