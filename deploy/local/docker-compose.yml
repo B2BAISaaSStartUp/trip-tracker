@@ -1,10 +1,16 @@
-# Local development infrastructure: PostgreSQL 16 + PostGIS and MinIO (S3 photo storage).
-# The API and web client are started separately with `dotnet run` (see README.md in this directory).
+# Local environment: PostgreSQL 16 + PostGIS, MinIO (S3 photo storage), the API and the web client.
 #
-#   cp .env.example .env      # once; set passwords
-#   docker compose up -d
+#   cp .env.example .env      # once; set passwords and keys
+#   docker compose up -d --build
 #
-# Ports are published only on 127.0.0.1: the database and storage are not accessible from other computers on the network.
+# The API and the web client can also be started outside Docker with `dotnet run` (see README.md in this directory):
+# then start only the infrastructure with `docker compose up -d postgres minio`.
+#
+# The database and storage ports are published only on 127.0.0.1: they are not accessible from other computers on
+# the network. The API and the web client ports are open, so that a phone on the local network can reach the API.
+
+# One connection string for the six modules: they share a database and differ only in their schema.
+x-database-connection: &database-connection "Host=postgres;Port=5432;Database=${POSTGRES_DB:-triptracker};Username=${POSTGRES_USER:-triptracker};Password=${POSTGRES_PASSWORD}"
 
 name: trip-tracker
 
@@ -24,7 +30,9 @@ services:
       # 10_postgis.sh script in /docker-entrypoint-initdb.d, which a directory mount would hide. Scripts run by name, so "20-" runs after it.
       - ./postgres/init/20-schemas.sql:/docker-entrypoint-initdb.d/20-schemas.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      # Over TCP (-h): during the first start the init scripts run on a temporary server that listens only on
+      # the socket, and a socket check would report "healthy" before the API can connect.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -48,6 +56,65 @@ services:
       - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
       - minio-data:/data
+
+  api:
+    build:
+      context: ../../src/server/TripTracker.Server
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    environment:
+      # The API applies the migrations of every module before it starts (and so before the first administrator is created).
+      Database__MigrateOnStartup: "true"
+      ConnectionStrings__Identity: *database-connection
+      ConnectionStrings__Trips: *database-connection
+      ConnectionStrings__Tracking: *database-connection
+      ConnectionStrings__Markers: *database-connection
+      ConnectionStrings__Photos: *database-connection
+      ConnectionStrings__Profile: *database-connection
+      # The bucket is created by the Photos module on the first upload.
+      Photos__Storage__Endpoint: http://minio:9000
+      Photos__Storage__AccessKey: ${MINIO_ROOT_USER:-triptracker}
+      Photos__Storage__SecretKey: ${MINIO_ROOT_PASSWORD}
+      Identity__Jwt__SigningKey: ${JWT_SIGNING_KEY:?Copy .env.example to .env and set JWT_SIGNING_KEY (at least 32 characters)}
+      Identity__BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL:-admin@example.com}
+      Identity__BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD:?Copy .env.example to .env and set BOOTSTRAP_ADMIN_PASSWORD (at least 8 characters, a letter and a digit)}
+      # Origins of the web client (NFR-09). Browsers send the host name as typed, so both spellings are listed.
+      Cors__AllowedOrigins__0: http://localhost:${WEB_PORT:-5200}
+      Cors__AllowedOrigins__1: http://127.0.0.1:${WEB_PORT:-5200}
+    ports:
+      - "${API_PORT:-5183}:5183"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--output", "/dev/null", "http://127.0.0.1:5183/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  web:
+    build:
+      context: ../../src
+      dockerfile: web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      # Written into the client's appsettings.json when the container starts. The browser, not the container, calls
+      # this address, so it is the address of the API as seen from the computer (not http://api:5183).
+      API_BASE_URL: ${API_BASE_URL:-http://localhost:${API_PORT:-5183}}
+    ports:
+      - "${WEB_PORT:-5200}:5200"
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:5200/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
 
 volumes:
   postgres-data:

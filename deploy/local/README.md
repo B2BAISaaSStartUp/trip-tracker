@@ -1,23 +1,25 @@
 # Локальне середовище
 
-Документ пояснює, як запустити на своєму комп'ютері базу даних і сховище фото, потрібні серверу. Він призначений для розробників і тих, хто перевіряє запуск проєкту.
+Документ пояснює, як запустити на своєму комп'ютері весь застосунок: базу даних, сховище фото, API та веб-клієнт. Він призначений для розробників і тих, хто перевіряє запуск проєкту.
 
 Станом на 01.12.2026.
 
-[Docker Compose](docker-compose.yml) запускає дві служби:
+[Docker Compose](docker-compose.yml) запускає чотири служби:
 
 | Служба | Образ | Призначення | Адреса на комп'ютері |
 | --- | --- | --- | --- |
 | `postgres` | `postgis/postgis:16-3.5` | PostgreSQL 16 + PostGIS: одна база `triptracker` з окремою схемою на модуль | `localhost:5432` |
 | `minio` | `cgr.dev/chainguard/minio` | S3-сумісне сховище оригіналів і мініатюр фото (модуль Photos) | S3 API `localhost:9000`, консоль `http://localhost:9001` |
+| `api` | збирається з [Dockerfile](../../src/server/TripTracker.Server/Dockerfile) | REST API; перед запуском застосовує міграції й створює першого адміністратора | `http://localhost:5183`, перевірка `http://localhost:5183/health` |
+| `web` | збирається з [Dockerfile](../../src/web/Dockerfile) | Веб-клієнт (Blazor WebAssembly за nginx) | `http://localhost:5200` |
 
-API та веб-клієнт не входять до Compose: локально їх запускають командою `dotnet run`. Усі порти доступні лише на `127.0.0.1`. Загальну схему показано на [діаграмі локального розгортання](../../docs/architecture/diagrams/README.md#діаграма-3-локальне-розгортання).
+Порти бази й сховища доступні лише на `127.0.0.1`. Порти API та веб-клієнта відкриті, щоб до API міг звернутися телефон із локальної мережі. Застосунок для Android працює поза Docker. Загальну схему показано на [діаграмі локального розгортання](../../docs/architecture/diagrams/README.md#діаграма-3-локальне-розгортання).
 
 > **Обмеження.** Compose створює лише схеми, а таблиці створюють міграції EF Core, які API застосовує під час запуску (`Database:MigrateOnStartup`). Міграції мають Identity, Photos, Profile (TT-20) і Markers (TT-26); Trips і Tracking отримають їх у TT-33 і TT-27.
 
 ## Швидкий старт
 
-Потрібні Docker (Docker Desktop або Docker Engine з плагіном Compose), .NET SDK 9 і bash для скрипту `api-secrets.sh` (Linux, macOS, WSL або Git Bash).
+Потрібен Docker (Docker Desktop або Docker Engine з плагіном Compose). .NET SDK 9 і bash потрібні лише для запуску API поза Docker.
 
 З кореня репозиторію:
 
@@ -26,15 +28,24 @@ cd deploy/local
 cp .env.example .env
 ```
 
-Відкрийте `.env` і задайте `POSTGRES_PASSWORD` та `MINIO_ROOT_PASSWORD`. Пароль MinIO має містити щонайменше 8 символів. Не використовуйте в паролях символи `;`, `=`, `'`, `"` і пробіли, бо вони потрапляють у рядок підключення. Потім запустіть інфраструктуру та збережіть налаштування API:
+Відкрийте `.env` і змініть `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD`, `JWT_SIGNING_KEY` (щонайменше 32 символи) і `BOOTSTRAP_ADMIN_PASSWORD` (щонайменше 8 символів, літера й цифра). Пароль MinIO має містити щонайменше 8 символів. Пароль MinIO має містити щонайменше 8 символів. Не використовуйте в паролях символи `;`, `=`, `'`, `"` і пробіли, бо вони потрапляють у рядок підключення. Потім зберіть і запустіть усе:
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 docker compose ps
-./api-secrets.sh
+curl http://localhost:5183/health
 ```
 
-У виводі `docker compose ps` служба `postgres` має бути `healthy`, а `minio` — `running`.
+Перший запуск довгий: збираються два образи. У виводі `docker compose ps` служби `postgres`, `api` і `web` мають бути `healthy`, а `minio` — `running`. `/health` повертає 200, якщо відповідають PostgreSQL і MinIO, і 503, якщо ні; у відповіді лише назви перевірок і їхній стан. Веб-клієнт відкривається на `http://localhost:5200`; увійти можна першим адміністратором із `BOOTSTRAP_ADMIN_EMAIL` і `BOOTSTRAP_ADMIN_PASSWORD`.
+
+### API і веб-клієнт поза Docker
+
+Для налагодження запустіть лише інфраструктуру й збережіть налаштування API:
+
+```bash
+docker compose up -d postgres minio
+./api-secrets.sh
+```
 
 Після цього поверніться в корінь і запустіть API:
 
@@ -49,7 +60,7 @@ dotnet run --project src/server/TripTracker.Server/TripTracker.Api --launch-prof
 dotnet run --project src/web/TripTracker.Web
 ```
 
-API слухає `http://localhost:5183`, веб-клієнт — `http://localhost:5200`. Ці адреси вже налаштовано в `launchSettings.json`, `wwwroot/appsettings.json` веб-клієнта та `Cors:AllowedOrigins` середовища Development.
+У цьому режимі API слухає `http://localhost:5183`, веб-клієнт — `http://localhost:5200`. Ці адреси вже налаштовано в `launchSettings.json`, `wwwroot/appsettings.json` веб-клієнта та `Cors:AllowedOrigins` середовища Development.
 
 ## Що налаштовує api-secrets.sh
 
@@ -62,11 +73,11 @@ API слухає `http://localhost:5183`, веб-клієнт — `http://localh
 | `Identity:Jwt:SigningKey` | Випадковий ключ; створюється один раз і не змінюється під час наступних запусків |
 | `Identity:BootstrapAdmin:Email`, `Password` | Лише якщо задано `BOOTSTRAP_ADMIN_EMAIL` і `BOOTSTRAP_ADMIN_PASSWORD` |
 
-Скрипт можна запускати повторно. Секрети зберігаються в профілі користувача того середовища, де запущено скрипт, тому API запускайте там само.
+Скрипт потрібен лише для API поза Docker; службі `api` у Compose ті самі налаштування передає `docker-compose.yml` зі змінних `.env`. Скрипт можна запускати повторно. Секрети зберігаються в профілі користувача того середовища, де запущено скрипт, тому API запускайте там само.
 
 Без скрипту ті самі ключі можна задати змінними середовища, замінивши `:` на `__`, наприклад `ConnectionStrings__Identity` і `Photos__Storage__AccessKey`.
 
-Бакет `trip-tracker-photos` створювати не потрібно: модуль Photos створює його під час першого збереження фото.
+Бакет `trip-tracker-photos` створювати не потрібно: модуль Photos створює його під час першого збереження фото. Окремої служби для цього в Compose немає.
 
 ## База даних
 
@@ -111,7 +122,8 @@ docker compose exec postgres psql -U triptracker -d triptracker
 
 | Команда | Дія |
 | --- | --- |
-| `docker compose up -d` | Запустити; дані зберігаються в томах Docker |
+| `docker compose up -d --build` | Зібрати образи й запустити; дані зберігаються в томах Docker |
+| `docker compose logs -f api` | Стежити за журналом API (там видно застосування міграцій) |
 | `docker compose stop` | Зупинити, нічого не видаляючи |
 | `docker compose logs -f minio` | Стежити за журналом MinIO |
 | `docker compose down` | Видалити контейнери; дані лишаються |
@@ -123,13 +135,21 @@ docker compose exec postgres psql -U triptracker -d triptracker
 
 Повідомлення `required variable POSTGRES_PASSWORD is missing` означає, що немає `.env` або в ньому не задано пароль. Створіть файл із `.env.example`.
 
+### Не задано JWT_SIGNING_KEY або BOOTSTRAP_ADMIN_PASSWORD
+
+Ці змінні потрібні всьому файлу `docker-compose.yml`, тому помилка `required variable ... is missing` з'являється навіть для `docker compose up -d postgres minio`. Якщо `.env` створено до TT-19, додайте в нього змінні з нового `.env.example`.
+
+### API перезапускається
+
+Подивіться `docker compose logs api`. Найчастіше причина — міграція не виконалася (база ще не готова, помилка в моделі) або не пройшла перевірка налаштувань: ключ JWT коротший за 32 байти чи слабкий пароль адміністратора. Служба `api` перезапускається сама, поки не підніметься база.
+
 ### Скрипт зупиняється на set: pipefail
 
 Помилка `set: pipefail: invalid option name` виникає, коли bash у Linux чи WSL читає файл із кінцями рядків CRLF. Такі файли отримує, зокрема, Git для Windows із `core.autocrlf=true`. Запускайте скрипт із Git Bash у Windows або клонуйте репозиторій у самому Linux чи WSL, щоб файли мали кінці рядків LF.
 
 ### Порт зайнятий
 
-Повідомлення `port is already allocated` означає, що порт уже використовується (часто 5432 — локальним PostgreSQL). Змініть `POSTGRES_PORT`, `MINIO_PORT` або `MINIO_CONSOLE_PORT` у `.env`, виконайте `docker compose up -d` і знову запустіть `./api-secrets.sh`.
+Повідомлення `port is already allocated` означає, що порт уже використовується (часто 5432 — локальним PostgreSQL). Змініть `POSTGRES_PORT`, `MINIO_PORT`, `MINIO_CONSOLE_PORT`, `API_PORT` або `WEB_PORT` у `.env`, виконайте `docker compose up -d` і, якщо API працює поза Docker, знову запустіть `./api-secrets.sh`.
 
 ### Після зміни пароля не вдається увійти в базу
 

@@ -2,6 +2,7 @@ using TripTracker.Administration;
 using TripTracker.Administration.Contracts;
 using TripTracker.Api.Adapters;
 using TripTracker.Api.Cors;
+using TripTracker.Api.Health;
 using TripTracker.Api.Hosting;
 using TripTracker.Api.Hooks;
 using TripTracker.Identity;
@@ -43,6 +44,7 @@ builder.Services.AddMarkersModule(builder.Configuration);
 builder.Services.AddProfileModule(builder.Configuration);
 builder.Services.AddAdministrationModule(builder.Configuration);
 builder.Services.AddWebClientCors(builder.Configuration);
+builder.Services.AddHealthEndpoint(builder.Configuration);
 
 // The profile shows data that Identity and Trips own (FR-05). These adapters keep the modules independent.
 builder.Services.AddScoped<IProfileAccount, IdentityProfileAccount>();
@@ -83,5 +85,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthEndpoint();
 
 app.Run();

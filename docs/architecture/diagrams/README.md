@@ -128,18 +128,17 @@ flowchart BT
 
 *Рисунок 3 — як система запускається на комп'ютері розробника.*
 
-**Опис зображення:** Docker Compose запускає PostgreSQL і MinIO. API та веб-сервер розробки запускаються командою `dotnet run`. Браузер завантажує веб-клієнт і звертається до API. Застосунок в емуляторі Android звертається до API через адресу `10.0.2.2`.
+**Опис зображення:** Docker Compose запускає PostgreSQL, MinIO, API та веб-клієнт (nginx). Для налагодження API та веб-сервер розробки можна замість цього запустити командою `dotnet run`. Браузер завантажує веб-клієнт і звертається до API. Застосунок в емуляторі Android звертається до API через адресу `10.0.2.2`.
 
 ```mermaid
 flowchart LR
     subgraph computer["Комп'ютер розробника"]
         browser["Браузер"]
-        webhost["Сервер розробки веб-клієнта, localhost:5200"]
-        api["TripTracker.Api (dotnet run), localhost:5183"]
-
-        subgraph compose["Docker Compose, порти лише на 127.0.0.1"]
-            pg[("postgres: PostGIS 16, порт 5432")]
-            minio[("minio: S3 API 9000, консоль 9001")]
+        subgraph compose["Docker Compose"]
+            webhost["web: nginx з Blazor WebAssembly, порт 5200"]
+            api["api: TripTracker.Api, порт 5183"]
+            pg[("postgres: PostGIS 16, 127.0.0.1:5432")]
+            minio[("minio: S3 API 127.0.0.1:9000, консоль 9001")]
         end
 
         subgraph emulator["Емулятор Android"]
@@ -157,7 +156,7 @@ flowchart LR
     api --> minio
 ```
 
-**Пояснення:** порти є типовими й задаються в [Docker Compose](../../../deploy/local/docker-compose.yml) та `launchSettings.json`. API та веб-клієнт не входять до Compose. Мобільний застосунок типово працює на демо-даних і не звертається до API; зв'язок на діаграмі потрібен лише для режиму справжнього API.
+**Пояснення:** порти є типовими й задаються в [Docker Compose](../../../deploy/local/docker-compose.yml) та `launchSettings.json`. Порти бази й сховища відкриті лише на `127.0.0.1`. Мобільний застосунок працює поза Docker; він типово працює на демо-даних і не звертається до API; зв'язок на діаграмі потрібен лише для режиму справжнього API.
 
 > **Не реалізовано.** Хмарне розгортання, описане в лабораторній роботі № 2 (Azure App Service, Azure Database for PostgreSQL, Azure Static Web Apps, віртуальна машина з MinIO, Application Insights), у репозиторії не налаштоване.
 
