@@ -125,10 +125,14 @@ cd deploy/local
 cp .env.example .env
 ```
 
-Відкрийте `.env` і задайте власні `POSTGRES_PASSWORD` та `MINIO_ROOT_PASSWORD` (для MinIO — щонайменше 8 символів; без `;`, `=`, `'`, `"` і пробілів). Потім запустіть PostgreSQL і MinIO:
+Відкрийте `.env` і задайте власні `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD`, `JWT_SIGNING_KEY` та `BOOTSTRAP_ADMIN_PASSWORD` (для MinIO — щонайменше 8 символів; без `;`, `=`, `'`, `"` і пробілів).
+
+**Усе в Docker.** Щоб запустити також API та веб-клієнт, виконайте `docker compose up -d --build`: API на `http://localhost:5183` (перевірка `/health`), веб-клієнт на `http://localhost:5200`. Кроки 2 і 3 тоді не потрібні.
+
+**API й веб-клієнт через `dotnet run`** (для налагодження). Запустіть лише PostgreSQL і MinIO:
 
 ```bash
-docker compose up -d
+docker compose up -d postgres minio
 docker compose ps
 ```
 
@@ -151,9 +155,9 @@ curl -i http://localhost:5183/openapi/v1.json
 curl -i http://localhost:5183/api/trips
 ```
 
-Перший запит повертає 200 з описом OpenAPI, другий — 401, бо немає токена. Ендпоінта `/health` і Swagger UI немає.
+Перший запит повертає 200 з описом OpenAPI, другий — 401, бо немає токена. Стан залежностей показує `curl -i http://localhost:5183/health`: 200, якщо відповідають PostgreSQL і MinIO, 503, якщо ні. Swagger UI немає.
 
-> **Міграцій немає.** Compose створює лише схеми, а не таблиці. Тому запити, яким потрібна база, завершуються помилкою: наприклад, реєстрація повертає 500.
+> **Міграції.** Таблиці створюють міграції EF Core, які API застосовує під час запуску (`Database:MigrateOnStartup`, `api-secrets.sh` його вмикає). Міграції Identity, Photos і Profile є; Trips, Tracking і Markers їх ще не мають (TT-33, TT-26, TT-27), тому запити до цих модулів завершуються помилкою.
 
 ### Крок 3. Веб-клієнт
 
@@ -163,7 +167,7 @@ curl -i http://localhost:5183/api/trips
 dotnet run --project src/web/TripTracker.Web
 ```
 
-Відкрийте `http://localhost:5200`. Веб-клієнт звертається до `http://localhost:5183`, тому API запускайте з профілем `http`. Доки немає таблиць, реєстрація та вхід не працюють.
+Відкрийте `http://localhost:5200`. Веб-клієнт звертається до `http://localhost:5183`, тому API запускайте з профілем `http`. Реєстрація й вхід працюють, бо таблиці Identity створюють міграції.
 
 ### Крок 4. Мобільний застосунок
 
