@@ -51,6 +51,18 @@ public class TokenServiceTests
     }
 
     [Fact]
+    public async Task AccessToken_CarriesTheSecurityStampOfTheAccount()
+    {
+        var user = AppUser.Create("a@example.com", "Ann", RoleNames.USER, _clock.GetUtcNow());
+        user.SecurityStamp = "stamp-1";
+
+        var token = _service.CreateAccessToken(user);
+        var validation = await new JsonWebTokenHandler().ValidateTokenAsync(token.Value, ValidationParameters(_options.SigningKey));
+
+        Assert.Equal("stamp-1", validation.ClaimsIdentity.FindFirst(TokenClaims.SecurityStamp)?.Value);
+    }
+
+    [Fact]
     public void AccessToken_ExpiresAfterTheConfiguredLifetime()
     {
         var user = AppUser.Create("a@example.com", "Ann", RoleNames.USER, _clock.GetUtcNow());

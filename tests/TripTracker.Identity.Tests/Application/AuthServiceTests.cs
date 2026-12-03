@@ -75,11 +75,38 @@ public class AuthServiceTests : IDisposable
     [Theory]
     [InlineData("short1")]
     [InlineData("nodigitshere")]
+    [InlineData("PASSWORDONLY")]
+    [InlineData("12345678")]
     public async Task Register_WithWeakPassword_ReturnsValidationError(string password)
     {
         var result = await _bed.RegisterAsync(password: password);
 
         ErrorAssert.Fails(result, ErrorType.VALIDATION, "auth.password.weak");
+    }
+
+    // A letter of any case and a digit are enough: no lowercase letter is required.
+    [Theory]
+    [InlineData("PASSWORD1")]
+    [InlineData("password1")]
+    [InlineData("Passw0rd")]
+    [InlineData("ПАРОЛЬ123")]
+    public async Task Register_WithALetterAndADigit_IsAccepted(string password)
+    {
+        var result = await _bed.RegisterAsync(password: password);
+
+        Assert.True(result.IsSuccess);
+        Assert.True((await Login(IdentityTestBed.Email, password)).IsSuccess);
+    }
+
+    [Theory]
+    [InlineData("a\0b@example.com", "Name")]
+    [InlineData("a@example.com\0", "Name")]
+    [InlineData("a@example.com", "Na\0me")]
+    public async Task Register_WithANulCharacter_ReturnsValidationError(string email, string name)
+    {
+        var result = await _bed.RegisterAsync(email, displayName: name);
+
+        ErrorAssert.Fails(result, ErrorType.VALIDATION, "value.is.invalid");
     }
 
     // ---------- Login ----------
@@ -121,6 +148,17 @@ public class AuthServiceTests : IDisposable
         var result = await Login(email, password);
 
         ErrorAssert.Fails(result, ErrorType.UNAUTHORIZED);
+    }
+
+    // The database cannot receive NUL; the request must end as a failed sign-in, not as a server error.
+    [Fact]
+    public async Task Login_WithANulCharacterInTheEmail_ReturnsUnauthorized()
+    {
+        await _bed.RegisterAsync();
+
+        var result = await Login("traveller\0@example.com", IdentityTestBed.Password);
+
+        ErrorAssert.Fails(result, ErrorType.UNAUTHORIZED, "auth.credentials.invalid");
     }
 
     [Fact]

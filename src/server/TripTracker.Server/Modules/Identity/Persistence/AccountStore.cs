@@ -17,7 +17,7 @@ internal sealed class AccountStore : IAccountStore
         _db.Users
             .AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new AccountStanding(u.Role, u.IsBlocked))
+            .Select(u => new AccountStanding(u.Role, u.IsBlocked, u.SecurityStamp))
             .SingleOrDefaultAsync(ct);
 
     public async Task<bool> ReloadAsync(AppUser user, CancellationToken ct)

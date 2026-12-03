@@ -38,7 +38,7 @@
 
 | ID | Вимога | Сервер | Веб | Мобільний | Загалом | Примітка |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-01 | Реєстрація | виконано | виконано | не розпочато | частково | Сервер вимагає малу літеру |
+| FR-01 | Реєстрація | виконано | виконано | не розпочато | частково | Правило пароля: літера й цифра |
 | FR-02 | Вхід і вихід | виконано | виконано | не розпочато | частково | Вихід у вебі видаляє локальний токен, але не викликає серверний вихід |
 | FR-03 | Відновлення пароля | не розпочато | не розпочато | не розпочато | не розпочато | |
 | FR-04 | Вхід через Google | виконано | не розпочато | не розпочато | частково | Потрібні `Identity:Google:ClientIds`; вхід зі справжнім Google не перевірено |
@@ -69,7 +69,7 @@
 
 | ID | Модулі | Ендпоінти | Тести |
 | --- | --- | --- | --- |
-| FR-01 | Identity | `POST /api/auth/register` | `AuthServiceTests`, `ApiClientTests` |
+| FR-01 | Identity | `POST /api/auth/register` | `AuthServiceTests`, `ApiClientTests`, `RegisterPageTests` |
 | FR-02 | Identity | `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me` | `AuthServiceTests`, `TokenServiceTests`, `AccountCheckTests`, `LoginPageTests`, `JwtAuthenticationStateProviderTests`, `BearerTokenHandlerTests` |
 | FR-03 | — | — | — |
 | FR-04 | Identity | `POST /api/auth/google` | `AuthServiceTests` (із підробленим перевіряльником токенів) |

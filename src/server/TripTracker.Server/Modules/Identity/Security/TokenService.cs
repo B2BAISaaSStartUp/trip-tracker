@@ -36,6 +36,7 @@ internal sealed class TokenService : ITokenService
             new("email", user.Email ?? string.Empty),
             new("name", user.DisplayName),
             new("role", user.Role),
+            new(TokenClaims.SecurityStamp, user.SecurityStamp ?? string.Empty),
             new("jti", Guid.NewGuid().ToString()),
         };
 
