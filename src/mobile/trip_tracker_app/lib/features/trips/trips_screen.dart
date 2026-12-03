@@ -16,6 +16,7 @@ class TripsScreen extends StatefulWidget {
     required this.api,
     required this.onTripSelected,
     this.isDemo = false,
+    this.onAccount,
   });
 
   final ApiClient api;
@@ -25,6 +26,9 @@ class TripsScreen extends StatefulWidget {
 
   /// Shows a "Demo data" badge when the trips come from the built-in fake API.
   final bool isDemo;
+
+  /// Opens the account sheet (sign out, switch between demo data and the real API). No button when null.
+  final VoidCallback? onAccount;
 
   @override
   State<TripsScreen> createState() => _TripsScreenState();
@@ -97,7 +101,7 @@ class _TripsScreenState extends State<TripsScreen> {
                 AppLayout.navBarSpace + 16,
               ),
               children: [
-                _Header(isDemo: widget.isDemo, onRefresh: _reload),
+                _Header(isDemo: widget.isDemo, onRefresh: _reload, onAccount: widget.onAccount),
                 const SizedBox(height: 24),
                 body,
               ],
@@ -110,10 +114,11 @@ class _TripsScreenState extends State<TripsScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.isDemo, required this.onRefresh});
+  const _Header({required this.isDemo, required this.onRefresh, this.onAccount});
 
   final bool isDemo;
   final VoidCallback onRefresh;
+  final VoidCallback? onAccount;
 
   /// Creating trips is planned for the next sprint: explain it instead of a button that does nothing.
   static void _showNewTripSoon(BuildContext context) {
@@ -126,7 +131,7 @@ class _Header extends StatelessWidget {
           child: ComingSoonTile(
             icon: Icons.add_location_alt_outlined,
             title: 'New trip',
-            subtitle: 'Title, dates and who can see it. Needs sign-in, which arrives next sprint.',
+            subtitle: 'Title, dates and who can see it. Arrives next sprint.',
           ),
         ),
       ),
@@ -174,6 +179,14 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
+        if (onAccount != null) ...[
+          GlassIconButton(
+            icon: Icons.person_outline,
+            tooltip: 'Account',
+            onPressed: onAccount,
+          ),
+          const SizedBox(width: 8),
+        ],
         GlassIconButton(
           icon: Icons.refresh,
           tooltip: 'Refresh',
