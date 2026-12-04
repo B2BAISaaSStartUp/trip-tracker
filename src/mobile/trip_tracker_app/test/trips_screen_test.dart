@@ -4,6 +4,7 @@ import 'package:trip_tracker_app/core/api/api_client.dart';
 import 'package:trip_tracker_app/core/api/api_exception.dart';
 import 'package:trip_tracker_app/core/api/fake_api_client.dart';
 import 'package:trip_tracker_app/core/api/route_point.dart';
+import 'package:trip_tracker_app/core/api/route_summary.dart';
 import 'package:trip_tracker_app/core/api/trip.dart';
 import 'package:trip_tracker_app/core/api/trip_marker.dart';
 import 'package:trip_tracker_app/core/api/upload_result.dart';
@@ -31,7 +32,13 @@ class _FlakyApiClient implements ApiClient {
   }
 
   @override
-  Future<List<RoutePoint>> getRoute(String tripId) async => const [];
+  Future<List<RoutePoint>> getRoute(String tripId, {bool simplified = false}) async => const [];
+
+  @override
+  Future<RouteSummary> getRouteSummary(String tripId) async => RouteSummary.empty;
+
+  @override
+  Future<void> finishRecording(String tripId) => throw UnimplementedError();
 
   @override
   Future<List<TripMarker>> getMarkers(String tripId) async => const [];

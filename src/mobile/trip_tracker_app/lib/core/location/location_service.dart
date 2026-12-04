@@ -34,4 +34,10 @@ class LocationUnavailableException implements Exception {
 abstract interface class LocationService {
   /// Throws [LocationUnavailableException] when location is off or permission is denied.
   Future<GeoPosition> getCurrentPosition();
+
+  /// Positions while the stream is listened to, at most one per [distanceFilterMeters] of movement. On Android
+  /// it runs a foreground service with a notification, so recording goes on with the app in the background or
+  /// the screen off. Cancel the subscription to stop. The stream fails with [LocationUnavailableException] when
+  /// location is off or permission is denied.
+  Stream<GeoPosition> watchPosition({required double distanceFilterMeters});
 }
