@@ -16,6 +16,8 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_layout.dart';
 import '../../theme/glass.dart';
 import '../common/trip_map_layers.dart';
+import 'marker_details_sheet.dart';
+import 'marker_form_sheet.dart';
 
 /// OpenStreetMap with the active trip's route and markers and the user's position.
 ///
@@ -208,6 +210,75 @@ class _MapScreenState extends State<MapScreen> {
     return parts.join(', ');
   }
 
+  /// A tap on the map puts a new marker there: the form asks for the details.
+  Future<void> _addMarkerAt(LatLng point) async {
+    final trip = widget.activeTrip;
+    if (trip == null) {
+      _toast('Choose a trip to add markers');
+      return;
+    }
+
+    await showMarkerForm(
+      context,
+      latitude: point.latitude,
+      longitude: point.longitude,
+      onSave: (draft) async {
+        final created = await widget.api.createMarker(trip.id, draft);
+        _changeMarkers(trip.id, (markers) => [...markers, created]);
+      },
+    );
+  }
+
+  /// A tap on a marker shows it; from there it can be changed or deleted.
+  Future<void> _openMarker(TripMarker marker) async {
+    final trip = widget.activeTrip;
+    if (trip == null) {
+      return;
+    }
+
+    final action = await showMarkerDetails(context, marker);
+    if (!mounted || action == null) {
+      return;
+    }
+
+    switch (action) {
+      case MarkerAction.edit:
+        await showMarkerForm(
+          context,
+          marker: marker,
+          latitude: marker.latitude,
+          longitude: marker.longitude,
+          onSave: (draft) async {
+            final updated = await widget.api.updateMarker(trip.id, marker.id, draft);
+            _changeMarkers(trip.id, (markers) => [for (final m in markers) m.id == marker.id ? updated : m]);
+          },
+        );
+      case MarkerAction.delete:
+        await _deleteMarker(trip, marker);
+    }
+  }
+
+  Future<void> _deleteMarker(Trip trip, TripMarker marker) async {
+    if (!await confirmMarkerDeletion(context, marker)) {
+      return;
+    }
+
+    try {
+      await widget.api.deleteMarker(trip.id, marker.id);
+      _changeMarkers(trip.id, (markers) => [for (final m in markers) if (m.id != marker.id) m]);
+      _toast('Marker deleted');
+    } on ApiException catch (e) {
+      _toast(e.message);
+    }
+  }
+
+  /// Applies [change] to the shown markers, unless the user has switched to another trip meanwhile.
+  void _changeMarkers(String tripId, List<TripMarker> Function(List<TripMarker> markers) change) {
+    if (mounted && widget.activeTrip?.id == tripId) {
+      setState(() => _markers = change(_markers));
+    }
+  }
+
   void _toast(String message) {
     if (mounted) {
       ScaffoldMessenger.of(context)
@@ -228,6 +299,7 @@ class _MapScreenState extends State<MapScreen> {
           options: MapOptions(
             initialCenter: _kyiv,
             initialZoom: 12,
+            onTap: (_, point) => _addMarkerAt(point),
             onMapReady: () {
               _mapReady = true;
               _frameTrip();
@@ -238,7 +310,7 @@ class _MapScreenState extends State<MapScreen> {
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.triptracker.trip_tracker_app',
             ),
-            ...tripMapLayers(route: _route, markers: _markers),
+            ...tripMapLayers(route: _route, markers: _markers, onMarkerTap: _openMarker),
             if (_me != null)
               MarkerLayer(
                 markers: [Marker(point: _me!, width: 28, height: 28, child: const _MeDot())],

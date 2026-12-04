@@ -60,6 +60,23 @@ class HttpApiClient implements ApiClient, AuthApi {
   Future<_RefreshOutcome>? _refreshing;
 
   @override
+  Future<TripMarker> createMarker(String tripId, MarkerDraft draft) async {
+    final result = await _send('POST', '/api/trips/$tripId/markers', body: draft.toJson());
+    return TripMarker.fromJson(result as Map<String, dynamic>);
+  }
+
+  @override
+  Future<TripMarker> updateMarker(String tripId, String markerId, MarkerDraft draft) async {
+    final result = await _send('PUT', '/api/trips/$tripId/markers/$markerId', body: draft.toJson());
+    return TripMarker.fromJson(result as Map<String, dynamic>);
+  }
+
+  @override
+  Future<void> deleteMarker(String tripId, String markerId) async {
+    await _send('DELETE', '/api/trips/$tripId/markers/$markerId');
+  }
+
+  @override
   Future<List<Trip>> getMyTrips() async {
     final result = await _send('GET', '/api/trips', query: {
       'newestFirst': 'true',

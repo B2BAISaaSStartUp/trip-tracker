@@ -60,3 +60,45 @@ class TripMarker {
   /// Day the place was visited; only the date part is meaningful.
   final DateTime? visitDate;
 }
+
+/// What the user fills in to create a marker or change one. The same fields go to the API in both cases (the
+/// server replaces every field when it changes a marker).
+class MarkerDraft {
+  const MarkerDraft({
+    required this.title,
+    required this.category,
+    required this.latitude,
+    required this.longitude,
+    this.description,
+    this.visitDate,
+  });
+
+  /// The API's limits (`CreateMarkerRequest`).
+  static const titleMaxLength = 200;
+  static const descriptionMaxLength = 2000;
+
+  final String title;
+  final String? description;
+  final MarkerCategory category;
+  final double latitude;
+  final double longitude;
+  final DateTime? visitDate;
+
+  Map<String, Object?> toJson() => {
+        'title': title,
+        'description': description,
+        'category': categoryName(category),
+        'latitude': latitude,
+        'longitude': longitude,
+        // Sent even when empty: changing a marker replaces every field, so null clears the date.
+        'visitDate': visitDate == null ? null : formatDate(visitDate!),
+      };
+
+  /// The name the API uses for a category in requests: `Lodging`, `Food`, `Landmark`, `Nature`, `Other`.
+  static String categoryName(MarkerCategory category) =>
+      category.name[0].toUpperCase() + category.name.substring(1);
+
+  /// `2026-07-12`: the date as the API and the form show it.
+  static String formatDate(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+}

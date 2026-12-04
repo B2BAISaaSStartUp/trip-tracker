@@ -12,6 +12,9 @@ List<Widget> tripMapLayers({
   required List<RoutePoint> route,
   required List<TripMarker> markers,
   double markerSize = 36,
+
+  /// Called when a marker is tapped. Without it the markers only show.
+  ValueChanged<TripMarker>? onMarkerTap,
 }) {
   return [
     if (route.length > 1)
@@ -34,7 +37,10 @@ List<Widget> tripMapLayers({
               point: LatLng(m.latitude, m.longitude),
               width: markerSize,
               height: markerSize,
-              child: Tooltip(message: m.title, child: MarkerBadge(category: m.category, size: markerSize)),
+              child: GestureDetector(
+                onTap: onMarkerTap == null ? null : () => onMarkerTap(m),
+                child: Tooltip(message: m.title, child: MarkerBadge(category: m.category, size: markerSize)),
+              ),
             ),
         ],
       ),
