@@ -37,6 +37,16 @@ class _FlakyApiClient implements ApiClient {
   Future<List<TripMarker>> getMarkers(String tripId) async => const [];
 
   @override
+  Future<TripMarker> createMarker(String tripId, MarkerDraft draft) => throw UnimplementedError();
+
+  @override
+  Future<TripMarker> updateMarker(String tripId, String markerId, MarkerDraft draft) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> deleteMarker(String tripId, String markerId) => throw UnimplementedError();
+
+  @override
   Future<UploadResult> uploadTrackPoints(String tripId, List<TrackPoint> points) =>
       throw UnimplementedError();
 }

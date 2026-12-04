@@ -1,5 +1,8 @@
+import 'package:uuid/uuid.dart';
+
 import '../tracking/track_point.dart';
 import 'api_client.dart';
+import 'api_exception.dart';
 import 'route_point.dart';
 import 'trip.dart';
 import 'trip_marker.dart';
@@ -15,7 +18,10 @@ class FakeApiClient implements ApiClient {
     this.delay = const Duration(milliseconds: 400),
   })  : trips = trips ?? demoTrips,
         routes = routes ?? demoRoutes,
-        markers = markers ?? demoMarkers;
+        // A copy: the demo lists are shared and constant, and this client edits its own.
+        markers = markers ?? {for (final entry in demoMarkers.entries) entry.key: List.of(entry.value)};
+
+  static const _uuid = Uuid();
 
   final List<Trip> trips;
   final Map<String, List<RoutePoint>> routes;
@@ -175,6 +181,47 @@ class FakeApiClient implements ApiClient {
     await Future<void>.delayed(delay);
     return List.unmodifiable(markers[tripId] ?? const <TripMarker>[]);
   }
+
+  @override
+  Future<TripMarker> createMarker(String tripId, MarkerDraft draft) async {
+    await Future<void>.delayed(delay);
+    final marker = _fromDraft(_uuid.v4(), draft);
+    markers.putIfAbsent(tripId, () => []).add(marker);
+    return marker;
+  }
+
+  @override
+  Future<TripMarker> updateMarker(String tripId, String markerId, MarkerDraft draft) async {
+    await Future<void>.delayed(delay);
+    final list = markers[tripId];
+    final index = list?.indexWhere((m) => m.id == markerId) ?? -1;
+    if (list == null || index < 0) {
+      throw const ApiException('The marker was not found', statusCode: 404, code: 'marker.not.found');
+    }
+
+    return list[index] = _fromDraft(markerId, draft);
+  }
+
+  @override
+  Future<void> deleteMarker(String tripId, String markerId) async {
+    await Future<void>.delayed(delay);
+    final removed = markers[tripId]?.indexWhere((m) => m.id == markerId) ?? -1;
+    if (removed < 0) {
+      throw const ApiException('The marker was not found', statusCode: 404, code: 'marker.not.found');
+    }
+
+    markers[tripId]!.removeAt(removed);
+  }
+
+  static TripMarker _fromDraft(String id, MarkerDraft draft) => TripMarker(
+        id: id,
+        title: draft.title,
+        description: draft.description,
+        category: draft.category,
+        latitude: draft.latitude,
+        longitude: draft.longitude,
+        visitDate: draft.visitDate,
+      );
 
   @override
   Future<UploadResult> uploadTrackPoints(String tripId, List<TrackPoint> points) async {

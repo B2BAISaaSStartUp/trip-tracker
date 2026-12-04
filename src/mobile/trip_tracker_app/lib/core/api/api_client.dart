@@ -16,6 +16,15 @@ abstract interface class ApiClient {
   /// The markers of a trip, oldest first (Markers module).
   Future<List<TripMarker>> getMarkers(String tripId);
 
+  /// Puts a new marker on a trip's map and returns it as the server stored it.
+  Future<TripMarker> createMarker(String tripId, MarkerDraft draft);
+
+  /// Replaces every field of a marker and returns the stored result.
+  Future<TripMarker> updateMarker(String tripId, String markerId, MarkerDraft draft);
+
+  /// Removes a marker. The photos that were attached to it stay in the trip gallery.
+  Future<void> deleteMarker(String tripId, String markerId);
+
   /// Sends a batch of buffered route points of one trip. Safe to repeat: the server stores
   /// every point once, matched by its `clientPointId`.
   Future<UploadResult> uploadTrackPoints(String tripId, List<TrackPoint> points);
