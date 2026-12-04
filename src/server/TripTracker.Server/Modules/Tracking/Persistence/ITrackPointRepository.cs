@@ -18,5 +18,17 @@ internal interface ITrackPointRepository
     /// <summary>Points of a trip ordered by the time they were recorded.</summary>
     Task<IReadOnlyList<TrackPoint>> ListByTripAsync(Guid tripId, CancellationToken ct);
 
+    /// <summary>Points of a trip kept in the simplified route, in the same order as <see cref="ListByTripAsync"/>.</summary>
+    Task<IReadOnlyList<TrackPoint>> ListSimplifiedByTripAsync(Guid tripId, CancellationToken ct);
+
+    /// <summary>
+    /// Points of a trip, in the same order as <see cref="ListByTripAsync"/>, that the caller is going to change and
+    /// then store with <see cref="SaveChangesAsync"/>.
+    /// </summary>
+    Task<IReadOnlyList<TrackPoint>> ListByTripForChangeAsync(Guid tripId, CancellationToken ct);
+
+    /// <summary>Stores the changes made to points loaded with <see cref="ListByTripForChangeAsync"/>.</summary>
+    Task SaveChangesAsync(CancellationToken ct);
+
     Task RemoveAllForTripAsync(Guid tripId, CancellationToken ct);
 }

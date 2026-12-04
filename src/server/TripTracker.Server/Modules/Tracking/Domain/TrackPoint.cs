@@ -67,6 +67,9 @@ internal sealed class TrackPoint
     /// </summary>
     public bool IsInSimplifiedRoute { get; private set; }
 
+    /// <summary>Records whether route simplification keeps this point.</summary>
+    public void SetInSimplifiedRoute(bool isKept) => IsInSimplifiedRoute = isKept;
+
     /// <summary>Creates a point, or returns the first validation error.</summary>
     public static Result<TrackPoint, Error> Create(
         Guid tripId,

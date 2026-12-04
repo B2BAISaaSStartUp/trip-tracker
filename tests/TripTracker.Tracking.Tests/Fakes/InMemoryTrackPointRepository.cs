@@ -29,6 +29,28 @@ internal sealed class InMemoryTrackPointRepository : ITrackPointRepository
         return Task.FromResult(points);
     }
 
+    public Task<IReadOnlyList<TrackPoint>> ListSimplifiedByTripAsync(Guid tripId, CancellationToken ct)
+    {
+        IReadOnlyList<TrackPoint> points = _points
+            .Where(p => p.TripId == tripId && p.IsInSimplifiedRoute)
+            .OrderBy(p => p.RecordedAt)
+            .ToList();
+
+        return Task.FromResult(points);
+    }
+
+    // The fake hands out the stored objects themselves, so changes need no extra step to be "saved".
+    public Task<IReadOnlyList<TrackPoint>> ListByTripForChangeAsync(Guid tripId, CancellationToken ct) =>
+        ListByTripAsync(tripId, ct);
+
+    public int SaveCount { get; private set; }
+
+    public Task SaveChangesAsync(CancellationToken ct)
+    {
+        SaveCount++;
+        return Task.CompletedTask;
+    }
+
     public Task RemoveAllForTripAsync(Guid tripId, CancellationToken ct)
     {
         _points.RemoveAll(p => p.TripId == tripId);
