@@ -176,6 +176,80 @@ void main() {
     expect(result.rejected, isEmpty);
   });
 
+  test('getRoute asks for the simplified route only when told to', () async {
+    final queries = <Map<String, String>>[];
+    final client = HttpApiClient(
+      baseUrl: 'http://10.0.2.2:5183',
+      tokenStore: MemoryTokenStore('jwt-123'),
+      httpClient: MockClient((request) async {
+        queries.add(request.url.queryParameters);
+        return _json(_ok(<Object>[]));
+      }),
+    );
+
+    await client.getRoute('trip-1');
+    await client.getRoute('trip-1', simplified: true);
+
+    expect(queries, [<String, String>{}, {'simplified': 'true'}]);
+  });
+
+  test('getRouteSummary reads the length, count and times', () async {
+    late http.Request sent;
+    final client = HttpApiClient(
+      baseUrl: 'http://10.0.2.2:5183',
+      tokenStore: MemoryTokenStore('jwt-123'),
+      httpClient: MockClient((request) async {
+        sent = request;
+        return _json(_ok({
+          'distanceKm': 4.215,
+          'pointCount': 87,
+          'startedAt': '2026-07-12T09:00:00+00:00',
+          'endedAt': '2026-07-12T11:30:00+00:00',
+        }));
+      }),
+    );
+
+    final summary = await client.getRouteSummary('trip-1');
+
+    expect(sent.url.path, '/api/trips/trip-1/track/summary');
+    expect(summary.distanceKm, 4.215);
+    expect(summary.pointCount, 87);
+    expect(summary.startedAt, DateTime.utc(2026, 7, 12, 9));
+    expect(summary.endedAt, DateTime.utc(2026, 7, 12, 11, 30));
+    expect(summary.distanceLabel, '4.2 km');
+  });
+
+  test('getRouteSummary of an empty route has no times', () async {
+    final client = HttpApiClient(
+      baseUrl: 'http://10.0.2.2:5183',
+      tokenStore: MemoryTokenStore('jwt-123'),
+      httpClient: MockClient((request) async =>
+          _json(_ok({'distanceKm': 0, 'pointCount': 0, 'startedAt': null, 'endedAt': null}))),
+    );
+
+    final summary = await client.getRouteSummary('trip-1');
+
+    expect(summary.pointCount, 0);
+    expect(summary.startedAt, isNull);
+  });
+
+  test('finishRecording posts to track/finish', () async {
+    late http.Request sent;
+    final client = HttpApiClient(
+      baseUrl: 'http://10.0.2.2:5183',
+      tokenStore: MemoryTokenStore('jwt-123'),
+      httpClient: MockClient((request) async {
+        sent = request;
+        return _json(_ok(null));
+      }),
+    );
+
+    await client.finishRecording('trip-1');
+
+    expect(sent.method, 'POST');
+    expect(sent.url.path, '/api/trips/trip-1/track/finish');
+  });
+
   test('uploadTrackPoints reads the points the server rejected', () async {
     final client = HttpApiClient(
       baseUrl: 'http://10.0.2.2:5183',

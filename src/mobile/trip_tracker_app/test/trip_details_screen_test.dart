@@ -56,6 +56,20 @@ void main() {
     expect(find.text('Nesamovyte lake'), findsOneWidget);
   });
 
+  testWidgets('shows the length of the recorded route', (tester) async {
+    await tester.pumpWidget(_host(_demoTrip(FakeApiClient.carpathiansId)));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining(RegExp(r'^\d+\.\d km$')), findsOneWidget);
+  });
+
+  testWidgets('a trip without a route shows no length', (tester) async {
+    await tester.pumpWidget(_host(_demoTrip(FakeApiClient.odesaId)));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining(' km'), findsNothing);
+  });
+
   testWidgets('a trip without a route says so and marks planned features', (tester) async {
     await tester.pumpWidget(_host(_demoTrip(FakeApiClient.odesaId)));
     await tester.pumpAndSettle();

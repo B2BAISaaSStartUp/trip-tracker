@@ -1,17 +1,16 @@
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/route_point.dart';
+import '../../core/api/route_summary.dart';
 import '../../core/api/trip.dart';
 import '../../core/api/trip_marker.dart';
-import '../../core/api/upload_result.dart';
 import '../../core/location/location_service.dart';
-import '../../core/tracking/track_point.dart';
 import '../../core/tracking/track_point_buffer.dart';
+import '../../core/tracking/track_recorder.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_layout.dart';
 import '../../theme/glass.dart';
@@ -19,16 +18,17 @@ import '../common/trip_map_layers.dart';
 import 'marker_details_sheet.dart';
 import 'marker_form_sheet.dart';
 
-/// OpenStreetMap with the active trip's route and markers and the user's position.
+/// OpenStreetMap with the active trip's simplified route, its markers and the user's position.
 ///
-/// "Record point" saves the current position to the offline buffer; "Sync" sends the buffer to the
-/// server and removes the points it confirmed. Continuous recording comes in a later sprint.
+/// "Start recording" records the route in the background through [recorder], which syncs every 5 minutes;
+/// "Stop recording" sends the rest and finishes the route on the server. "Sync" sends the buffer by hand.
 class MapScreen extends StatefulWidget {
   const MapScreen({
     super.key,
     required this.api,
     required this.location,
     required this.buffer,
+    required this.recorder,
     required this.activeTrip,
     required this.onChooseTrip,
   });
@@ -36,6 +36,9 @@ class MapScreen extends StatefulWidget {
   final ApiClient api;
   final LocationService location;
   final TrackPointBuffer buffer;
+
+  /// Records the route; outlives this screen's rebuilds, so recording goes on while the user looks elsewhere.
+  final TrackRecorder recorder;
 
   /// The trip shown and recorded, or null until the user picks one.
   final Trip? activeTrip;
@@ -49,28 +52,67 @@ class MapScreen extends StatefulWidget {
 
 class _MapScreenState extends State<MapScreen> {
   static const _kyiv = LatLng(50.4501, 30.5234);
-  static const _uuid = Uuid();
 
   final _map = MapController();
   bool _mapReady = false;
 
   List<RoutePoint> _route = const [];
   List<TripMarker> _markers = const [];
+  RouteSummary _summary = RouteSummary.empty;
   LatLng? _me;
   int _buffered = 0;
   bool _busy = false;
+  String? _shownError;
+
+  TrackRecorder get _recorder => widget.recorder;
+
+  /// Whether the active trip is the one being recorded (or stopped right now).
+  bool get _recordingThisTrip =>
+      _recorder.status != RecorderStatus.idle && _recorder.tripId != null && _recorder.tripId == widget.activeTrip?.id;
 
   @override
   void initState() {
     super.initState();
+    _recorder.addListener(_onRecorderChanged);
     _loadTrip();
   }
 
   @override
   void didUpdateWidget(MapScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.recorder != widget.recorder) {
+      oldWidget.recorder.removeListener(_onRecorderChanged);
+      widget.recorder.addListener(_onRecorderChanged);
+    }
     if (oldWidget.activeTrip?.id != widget.activeTrip?.id) {
       _loadTrip();
+    }
+  }
+
+  @override
+  void dispose() {
+    _recorder.removeListener(_onRecorderChanged);
+    super.dispose();
+  }
+
+  /// New point, sync or error of the recorder: follow the position, update the counters, show the error once.
+  void _onRecorderChanged() {
+    if (!mounted) {
+      return;
+    }
+
+    final track = _recorder.track;
+    setState(() {
+      if (_recordingThisTrip && track.isNotEmpty) {
+        _me = LatLng(track.last.latitude, track.last.longitude);
+      }
+    });
+    _refreshCount();
+
+    final error = _recorder.error;
+    if (error != null && error != _shownError) {
+      _shownError = error;
+      _toast(error);
     }
   }
 
@@ -87,8 +129,9 @@ class _MapScreenState extends State<MapScreen> {
 
     try {
       final results = await Future.wait([
-        widget.api.getRoute(trip.id),
+        widget.api.getRoute(trip.id, simplified: true),
         widget.api.getMarkers(trip.id),
+        widget.api.getRouteSummary(trip.id),
       ]);
       final buffered = await widget.buffer.count(tripId: trip.id);
       if (!mounted || widget.activeTrip?.id != trip.id) {
@@ -98,6 +141,7 @@ class _MapScreenState extends State<MapScreen> {
       setState(() {
         _route = results[0] as List<RoutePoint>;
         _markers = results[1] as List<TripMarker>;
+        _summary = results[2] as RouteSummary;
         _buffered = buffered;
       });
       _frameTrip();
@@ -145,32 +189,30 @@ class _MapScreenState extends State<MapScreen> {
     }
   }
 
-  Future<void> _recordPoint() async {
+  void _startRecording() {
     final trip = widget.activeTrip;
     if (trip == null) {
       return;
     }
 
-    final position = await _locate();
-    if (position == null) {
-      return;
-    }
-
-    await widget.buffer.add(TrackPoint(
-      clientPointId: _uuid.v4(),
-      tripId: trip.id,
-      latitude: position.latitude,
-      longitude: position.longitude,
-      altitude: position.altitude,
-      accuracy: position.accuracy,
-      recordedAt: position.timestamp,
-    ));
-    await _refreshCount();
-    _toast('Point saved to the offline buffer');
+    _shownError = null;
+    _recorder.start(trip.id);
+    _toast('Recording started. You can lock the phone; press Stop to finish.');
   }
 
-  /// Sends the buffered points of the active trip and removes those the server confirmed.
-  /// Safe to repeat after a lost response: the server stores each point once (NFR-08).
+  /// Sends the rest of the buffer, finishes the route on the server and shows the simplified result.
+  Future<void> _stopRecording() async {
+    final report = await _recorder.stop();
+    await _loadTrip();
+    if (!report.ok) {
+      _toast('${report.error} The points stay on the phone: press Sync later.');
+    } else if (report.finished) {
+      _toast('Route saved · ${_summary.distanceLabel}');
+    }
+  }
+
+  /// Sends the buffered points of the active trip by hand. When the trip is not being recorded, also finishes
+  /// the route, so points that waited for the network end up in the simplified route.
   Future<void> _sync() async {
     final trip = widget.activeTrip;
     if (trip == null) {
@@ -179,35 +221,16 @@ class _MapScreenState extends State<MapScreen> {
 
     setState(() => _busy = true);
     try {
-      final batch = await widget.buffer.peekBatch(trip.id);
-      if (batch.isEmpty) {
-        _toast('Nothing to sync');
-        return;
+      final report = await _recorder.sync(trip.id, finish: !_recordingThisTrip);
+      if (report.finished) {
+        await _loadTrip();
       }
-
-      final result = await widget.api.uploadTrackPoints(trip.id, batch);
-      await widget.buffer.remove(batch.map((p) => p.clientPointId));
-      await _refreshCount();
-      _toast(_syncMessage(result));
-    } on ApiException catch (e) {
-      // The points stay in the buffer and go with the next sync.
-      _toast(e.message);
+      _toast(report.message);
     } finally {
       if (mounted) {
         setState(() => _busy = false);
       }
     }
-  }
-
-  static String _syncMessage(UploadResult result) {
-    final parts = ['Sent ${result.stored} points'];
-    if (result.duplicates > 0) {
-      parts.add('${result.duplicates} were already on the server');
-    }
-    if (result.rejected.isNotEmpty) {
-      parts.add('${result.rejected.length} rejected as invalid');
-    }
-    return parts.join(', ');
   }
 
   /// A tap on the map puts a new marker there: the form asks for the details.
@@ -287,6 +310,31 @@ class _MapScreenState extends State<MapScreen> {
     }
   }
 
+  /// The second line of the top panel.
+  String _statusLine(Trip? trip) {
+    if (trip == null) {
+      return 'Choose a trip to see and record its route';
+    }
+
+    if (_recordingThisTrip) {
+      final synced = _recorder.lastSyncAt;
+      final syncPart = synced == null
+          ? '$_buffered to sync'
+          : 'synced ${synced.hour.toString().padLeft(2, '0')}:${synced.minute.toString().padLeft(2, '0')}';
+      return 'Recording · ${_recorder.track.length} points · $syncPart';
+    }
+
+    final length = _summary.pointCount == 0 ? 'No route yet' : _summary.distanceLabel;
+    return '$length · ${_markers.length} markers · $_buffered to sync';
+  }
+
+  /// Start for the active trip, Stop for the recording in progress (whichever trip it is), nothing while busy.
+  VoidCallback? _recordButtonAction(Trip? trip) => switch (_recorder.status) {
+        RecorderStatus.recording => _stopRecording,
+        RecorderStatus.stopping => null,
+        RecorderStatus.idle => trip == null || _busy ? null : _startRecording,
+      };
+
   @override
   Widget build(BuildContext context) {
     final trip = widget.activeTrip;
@@ -311,6 +359,19 @@ class _MapScreenState extends State<MapScreen> {
               userAgentPackageName: 'com.triptracker.trip_tracker_app',
             ),
             ...tripMapLayers(route: _route, markers: _markers, onMarkerTap: _openMarker),
+            // The line of the recording in progress, before the server has its points.
+            if (_recordingThisTrip && _recorder.track.length > 1)
+              PolylineLayer(
+                polylines: [
+                  Polyline(
+                    points: [for (final p in _recorder.track) LatLng(p.latitude, p.longitude)],
+                    strokeWidth: 5,
+                    color: AppColors.periwinkle,
+                    borderStrokeWidth: 2,
+                    borderColor: Colors.white,
+                  ),
+                ],
+              ),
             if (_me != null)
               MarkerLayer(
                 markers: [Marker(point: _me!, width: 28, height: 28, child: const _MeDot())],
@@ -342,9 +403,7 @@ class _MapScreenState extends State<MapScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
-                          trip == null
-                              ? 'Choose a trip to see and record its route'
-                              : '${_route.length} route points · ${_markers.length} markers · $_buffered to sync',
+                          _statusLine(trip),
                           style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
                         ),
                       ],
@@ -396,9 +455,16 @@ class _MapScreenState extends State<MapScreen> {
                     shape: const StadiumBorder(),
                     textStyle: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  onPressed: trip == null || _busy ? null : _recordPoint,
-                  icon: const Icon(Icons.fiber_manual_record, color: AppColors.pinkDeep),
-                  label: const Text('Record point'),
+                  onPressed: _recordButtonAction(trip),
+                  icon: Icon(
+                    _recorder.isRecording ? Icons.stop_rounded : Icons.fiber_manual_record,
+                    color: AppColors.pinkDeep,
+                  ),
+                  label: Text(switch (_recorder.status) {
+                    RecorderStatus.idle => 'Start recording',
+                    RecorderStatus.recording => 'Stop recording',
+                    RecorderStatus.stopping => 'Saving the route…',
+                  }),
                 ),
               ),
               const SizedBox(height: 6),

@@ -9,6 +9,7 @@ import '../tracking/track_point.dart';
 import 'api_client.dart';
 import 'api_exception.dart';
 import 'route_point.dart';
+import 'route_summary.dart';
 import 'trip.dart';
 import 'trip_marker.dart';
 import 'upload_result.dart';
@@ -91,11 +92,26 @@ class HttpApiClient implements ApiClient, AuthApi {
   }
 
   @override
-  Future<List<RoutePoint>> getRoute(String tripId) async {
-    final result = await _send('GET', '/api/trips/$tripId/track');
+  Future<List<RoutePoint>> getRoute(String tripId, {bool simplified = false}) async {
+    final result = await _send(
+      'GET',
+      '/api/trips/$tripId/track',
+      query: simplified ? const {'simplified': 'true'} : null,
+    );
     return (result as List<dynamic>)
         .map((item) => RoutePoint.fromJson(item as Map<String, dynamic>))
         .toList();
+  }
+
+  @override
+  Future<RouteSummary> getRouteSummary(String tripId) async {
+    final result = await _send('GET', '/api/trips/$tripId/track/summary');
+    return RouteSummary.fromJson(result as Map<String, dynamic>);
+  }
+
+  @override
+  Future<void> finishRecording(String tripId) async {
+    await _send('POST', '/api/trips/$tripId/track/finish');
   }
 
   @override

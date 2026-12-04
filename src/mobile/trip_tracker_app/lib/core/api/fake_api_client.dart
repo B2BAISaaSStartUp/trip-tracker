@@ -1,9 +1,11 @@
 import 'package:uuid/uuid.dart';
 
+import '../location/geo_distance.dart';
 import '../tracking/track_point.dart';
 import 'api_client.dart';
 import 'api_exception.dart';
 import 'route_point.dart';
+import 'route_summary.dart';
 import 'trip.dart';
 import 'trip_marker.dart';
 import 'upload_result.dart';
@@ -17,7 +19,8 @@ class FakeApiClient implements ApiClient {
     Map<String, List<TripMarker>>? markers,
     this.delay = const Duration(milliseconds: 400),
   })  : trips = trips ?? demoTrips,
-        routes = routes ?? demoRoutes,
+        // Copies: uploaded points are added to this client's own routes, never to the shared demo lists.
+        routes = {for (final entry in (routes ?? demoRoutes).entries) entry.key: List.of(entry.value)},
         // A copy: the demo lists are shared and constant, and this client edits its own.
         markers = markers ?? {for (final entry in demoMarkers.entries) entry.key: List.of(entry.value)};
 
@@ -32,6 +35,9 @@ class FakeApiClient implements ApiClient {
 
   /// Points "uploaded" so far, keyed by `clientPointId`, like the server's idempotent store.
   final Map<String, TrackPoint> uploaded = {};
+
+  /// Trips whose recording was finished, in call order.
+  final List<String> finished = [];
 
   static const carpathiansId = '3f2b8f0e-1c1a-4f4e-9d2a-7c1e5b6a0a01';
   static const lvivId = '3f2b8f0e-1c1a-4f4e-9d2a-7c1e5b6a0a02';
@@ -171,9 +177,37 @@ class FakeApiClient implements ApiClient {
   }
 
   @override
-  Future<List<RoutePoint>> getRoute(String tripId) async {
+  /// The demo does not simplify: the simplified route is the full one.
+  Future<List<RoutePoint>> getRoute(String tripId, {bool simplified = false}) async {
     await Future<void>.delayed(delay);
     return List.unmodifiable(routes[tripId] ?? const <RoutePoint>[]);
+  }
+
+  @override
+  Future<RouteSummary> getRouteSummary(String tripId) async {
+    await Future<void>.delayed(delay);
+    final route = routes[tripId] ?? const <RoutePoint>[];
+    if (route.isEmpty) {
+      return RouteSummary.empty;
+    }
+
+    var meters = 0.0;
+    for (var i = 1; i < route.length; i++) {
+      meters += distanceMeters(route[i - 1].latitude, route[i - 1].longitude, route[i].latitude, route[i].longitude);
+    }
+
+    return RouteSummary(
+      distanceKm: meters / 1000,
+      pointCount: route.length,
+      startedAt: route.first.recordedAt,
+      endedAt: route.last.recordedAt,
+    );
+  }
+
+  @override
+  Future<void> finishRecording(String tripId) async {
+    await Future<void>.delayed(delay);
+    finished.add(tripId);
   }
 
   @override
@@ -231,8 +265,13 @@ class FakeApiClient implements ApiClient {
       if (!uploaded.containsKey(point.clientPointId)) {
         uploaded[point.clientPointId] = point;
         stored++;
+        // Like the server, the route then shows the point, in recording order.
+        routes.putIfAbsent(tripId, () => []).add(
+              RoutePoint(latitude: point.latitude, longitude: point.longitude, recordedAt: point.recordedAt),
+            );
       }
     }
+    routes[tripId]?.sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
 
     return UploadResult(received: points.length, stored: stored, duplicates: points.length - stored);
   }

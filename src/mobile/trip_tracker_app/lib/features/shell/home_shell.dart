@@ -4,6 +4,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/trip.dart';
 import '../../core/location/location_service.dart';
 import '../../core/tracking/track_point_buffer.dart';
+import '../../core/tracking/track_recorder.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/glass.dart';
 import '../../theme/night_backdrop.dart';
@@ -42,6 +43,20 @@ class _HomeShellState extends State<HomeShell> {
 
   /// The trip new route points are recorded for; chosen on the Trips tab.
   Trip? _activeTrip;
+
+  /// One recorder per home: it records with this home's API, and switching between demo and the real API (a new
+  /// home) stops it. What it buffered stays on the phone.
+  late final TrackRecorder _recorder = TrackRecorder(
+    api: widget.api,
+    location: widget.location,
+    buffer: widget.buffer,
+  );
+
+  @override
+  void dispose() {
+    _recorder.dispose();
+    super.dispose();
+  }
 
   void _openOnMap(Trip trip) => setState(() {
         _activeTrip = trip;
@@ -84,6 +99,7 @@ class _HomeShellState extends State<HomeShell> {
                   api: widget.api,
                   location: widget.location,
                   buffer: widget.buffer,
+                  recorder: _recorder,
                   activeTrip: _activeTrip,
                   onChooseTrip: () => setState(() => _tab = _tripsTab),
                 ),

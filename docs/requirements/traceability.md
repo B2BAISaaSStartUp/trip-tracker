@@ -25,12 +25,12 @@
 
 | Область | Потрібні | Виконано | Частково | Не розпочато | Не потрібні (—) |
 | --- | --- | --- | --- | --- | --- |
-| Сервер | 21 | 15 | 3 | 3 | 1 |
+| Сервер | 21 | 16 | 2 | 3 | 1 |
 | Веб-клієнт | 12 | 2 | 2 | 8 | 10 |
-| Мобільний застосунок | 21 | 0 | 5 | 16 | 1 |
-| **Загалом** | 22 | 0 | 19 | 3 | 0 |
+| Мобільний застосунок | 21 | 2 | 3 | 16 | 1 |
+| **Загалом** | 22 | 1 | 18 | 3 | 0 |
 
-Серверна частина випереджає клієнти: сервер виконує свою частину 15 із 21 потрібної йому FR, веб-клієнт — 2 із 12, мобільний застосунок — жодної з 21. Саме тому жодну FR ще не виконано повністю, хоча для багатьох із них серверна частина вже є.
+Серверна частина випереджає клієнти: сервер виконує свою частину 16 із 21 потрібних йому FR, веб-клієнт — 2 із 12, мобільний застосунок — 2 із 21. Повністю, тобто в усіх потрібних клієнтах, виконано 1 FR із 22, хоча для багатьох інших серверна частина вже є.
 
 Ці показники рахують вимоги, а не обсяг роботи: FR різні за складністю. «Виконано» для сервера означає, що його частину реалізовано в коді; це не підтверджує роботу з реальною базою даних і не виключає обмежень, наведених у примітках нижче та в розділі «[Чого тести не покривають](#чого-тести-не-покривають)».
 
@@ -48,8 +48,8 @@
 | FR-08 | Список подорожей | виконано | частково | частково | частково | Веб: 20 найновіших без пошуку й сортування. Мобільний: до 100 найновіших без пошуку й сортування, типово демо-дані, без входу |
 | FR-09 | Інтерактивна карта | — | не розпочато | частково | частково | Є карта OpenStreetMap із жестами; супутникового шару немає |
 | FR-10 | Ручна побудова маршруту | не розпочато | — | не розпочато | не розпочато | Record point записує поточну позицію, а не точку, вибрану на карті |
-| FR-11 | Запис маршруту за GPS | частково | — | частково | частково | Є приймання без дублікатів із поодиноким відхиленням недійсних точок, запис точки за натискання та ручна синхронізація; немає фонового запису й фільтрів; `track/finish` спрощує маршрут, але застосунок його ще не викликає |
-| FR-12 | Статистика маршруту | виконано | не розпочато | частково | частково | Сервер: `track/summary` (довжина в км, перша й остання точка). Застосунок показує лише тривалість подорожі в днях за її датами; довжини в км клієнти ще не показують |
+| FR-11 | Запис маршруту за GPS | виконано | — | виконано | виконано | Start/Stop, фоновий запис через Foreground Service (`geolocator`), точка не рідше ніж кожні 50 м, відкидання похибки понад 150 м, синхронізація кожні 5 хв і після Stop, потім `track/finish` (спрощення 50 м). Зі справжнім сервером і на пристрої не перевірено |
+| FR-12 | Статистика маршруту | виконано | не розпочато | виконано | частково | Сервер: `track/summary` (довжина в км, перша й остання точка). Застосунок показує довжину з `track/summary` на карті й у деталях подорожі та тривалість подорожі в днях за її датами; веб довжини не показує |
 | FR-13 | Загальна карта | не розпочато | не розпочато | не розпочато | не розпочато | |
 | FR-14 | Створення позначки | виконано | — | не розпочато | частково | Застосунок лише показує позначки (категорії й дата відвідування вже читаються з API) |
 | FR-15 | Редагування позначки | виконано | — | не розпочато | частково | |
@@ -79,8 +79,8 @@
 | FR-08 | Trips | `GET /api/trips` | `TripServiceTests`, `TripListValidationTests`, `TripsDbContextTests`, `TripsPageTests`, `ApiClientTests`, `trips_screen_test.dart`, `http_api_client_test.dart` |
 | FR-09 | клієнти | — | — |
 | FR-10 | — | — | — |
-| FR-11 | Tracking | `POST /api/trips/{tripId}/track/points`, `POST /api/trips/{tripId}/track/finish` | `TrackingServiceTests`, `RouteFinishTests`, `RouteGeometryTests`, `TrackPointTests`, `TrackingDbContextTests`, `TrackingMigrationsTests`, `track_point_buffer_test.dart`, `http_api_client_test.dart` |
-| FR-12 | Tracking, клієнти | `GET /api/trips/{tripId}/track/summary` | `RouteFinishTests`, `RouteGeometryTests`, `trip_details_screen_test.dart` |
+| FR-11 | Tracking | `POST /api/trips/{tripId}/track/points`, `POST /api/trips/{tripId}/track/finish` | `TrackingServiceTests`, `RouteFinishTests`, `RouteGeometryTests`, `TrackPointTests`, `TrackingDbContextTests`, `TrackingMigrationsTests`, `track_point_buffer_test.dart`, `track_point_filter_test.dart`, `track_recorder_test.dart`, `http_api_client_test.dart` |
+| FR-12 | Tracking, клієнти | `GET /api/trips/{tripId}/track/summary` | `RouteFinishTests`, `RouteGeometryTests`, `http_api_client_test.dart`, `trip_details_screen_test.dart` |
 | FR-13 | — | — | — |
 | FR-14 | Markers | `POST /api/trips/{tripId}/markers` | `MarkerServiceTests`, `MarkerContractTests`, `MarkerTests`, `MarkersDbContextTests`, `MarkersMigrationsTests` |
 | FR-15 | Markers, Photos | `PUT`, `DELETE /api/trips/{tripId}/markers/{markerId}` | `MarkerServiceTests`, `MarkerTests` |
@@ -105,7 +105,7 @@
 
 | ID | Стан | Де реалізовано | Тести | Чого бракує |
 | --- | --- | --- | --- | --- |
-| NFR-08 | частково | Унікальний індекс і повтор у Tracking; буфер SQLite в застосунку | `TrackingServiceTests`, `TrackingDbContextTests`, `track_point_buffer_test.dart` | Автоматичне надсилання після відновлення мережі; перевірка на пристрої та з PostgreSQL |
+| NFR-08 | частково | Унікальний індекс і повтор у Tracking; буфер SQLite в застосунку; під час запису синхронізація кожні 5 хв, а точки без мережі лишаються в буфері | `TrackingServiceTests`, `TrackingDbContextTests`, `track_point_buffer_test.dart`, `track_recorder_test.dart` | Надсилання одразу після відновлення мережі (зараз — з наступною синхронізацією або кнопкою Sync); перевірка на пристрої та з PostgreSQL |
 | NFR-09 | частково | [Політика CORS](../../src/server/TripTracker.Server/TripTracker.Api/Cors/WebClientCors.cs), перенаправлення на HTTPS | `WebClientCorsTests` | Перевірка TLS на розгортанні. Політика приймає й HTTP-джерела в будь-якому середовищі, тому в production треба вказувати лише HTTPS |
 | NFR-10 | виконано | ASP.NET Core Identity | `AuthServiceTests` (пароль не зберігається) | — |
 | NFR-11 | виконано | `Identity:Jwt:AccessTokenMinutes`, типово 60; `[Authorize]` на захищених діях | `TokenServiceTests`, `AccountCheckTests` | Допустиме відхилення годинника 30 с; термін змінюється налаштуванням |

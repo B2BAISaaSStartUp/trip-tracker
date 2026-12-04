@@ -1,5 +1,6 @@
 import '../tracking/track_point.dart';
 import 'route_point.dart';
+import 'route_summary.dart';
 import 'trip.dart';
 import 'trip_marker.dart';
 import 'upload_result.dart';
@@ -10,8 +11,12 @@ abstract interface class ApiClient {
   /// Trips of the signed-in user, newest first.
   Future<List<Trip>> getMyTrips();
 
-  /// The recorded route of a trip, oldest point first (Tracking module).
-  Future<List<RoutePoint>> getRoute(String tripId);
+  /// The recorded route of a trip, oldest point first (Tracking module). With [simplified], the route as simplified
+  /// at the last [finishRecording] (within 50 m of every point), for drawing on the map.
+  Future<List<RoutePoint>> getRoute(String tripId, {bool simplified = false});
+
+  /// Length, point count and first and last recording times of a trip's route.
+  Future<RouteSummary> getRouteSummary(String tripId);
 
   /// The markers of a trip, oldest first (Markers module).
   Future<List<TripMarker>> getMarkers(String tripId);
@@ -28,4 +33,7 @@ abstract interface class ApiClient {
   /// Sends a batch of buffered route points of one trip. Safe to repeat: the server stores
   /// every point once, matched by its `clientPointId`.
   Future<UploadResult> uploadTrackPoints(String tripId, List<TrackPoint> points);
+
+  /// Tells the server a recording has ended, so it simplifies the route. Safe to repeat.
+  Future<void> finishRecording(String tripId);
 }

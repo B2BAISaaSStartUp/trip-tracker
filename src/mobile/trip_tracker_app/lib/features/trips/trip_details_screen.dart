@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/route_point.dart';
+import '../../core/api/route_summary.dart';
 import '../../core/api/trip.dart';
 import '../../core/api/trip_marker.dart';
 import '../../core/tracking/track_point_buffer.dart';
@@ -51,8 +52,12 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   late final Future<int> _buffered = widget.buffer.count(tripId: widget.trip.id);
   late final Future<(List<RoutePoint>, List<TripMarker>)> _content = _load();
 
+  /// Null when the summary could not be loaded: the pill is then left out, the rest of the screen still works.
+  late final Future<RouteSummary?> _summary =
+      widget.api.getRouteSummary(widget.trip.id).then<RouteSummary?>((s) => s, onError: (_) => null);
+
   Future<(List<RoutePoint>, List<TripMarker>)> _load() async {
-    final route = await widget.api.getRoute(widget.trip.id);
+    final route = await widget.api.getRoute(widget.trip.id, simplified: true);
     final markers = await widget.api.getMarkers(widget.trip.id);
     return (route, markers);
   }
@@ -116,6 +121,17 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                         color: AppColors.butter,
                       ),
                       _Pill(icon: _accessIcon(trip.accessLevel), label: trip.accessLevel.label, color: AppColors.pink),
+                      FutureBuilder<RouteSummary?>(
+                        future: _summary,
+                        builder: (context, snapshot) {
+                          final summary = snapshot.data;
+                          if (summary == null || summary.pointCount == 0) {
+                            return const SizedBox.shrink();
+                          }
+
+                          return _Pill(icon: Icons.straighten, label: summary.distanceLabel, color: AppColors.mint);
+                        },
+                      ),
                       FutureBuilder<int>(
                         future: _buffered,
                         builder: (context, snapshot) => _Pill(
