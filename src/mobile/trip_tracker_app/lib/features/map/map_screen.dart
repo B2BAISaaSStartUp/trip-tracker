@@ -207,7 +207,7 @@ class _MapScreenState extends State<MapScreen> {
     if (!report.ok) {
       _toast('${report.error} The points stay on the phone: press Sync later.');
     } else if (report.finished) {
-      _toast('Route saved · ${_summary.distanceLabel}');
+      _toast('Route saved · ${_summary.distanceLabel} · ${_summary.durationLabel}');
     }
   }
 
@@ -324,8 +324,10 @@ class _MapScreenState extends State<MapScreen> {
       return 'Recording · ${_recorder.track.length} points · $syncPart';
     }
 
-    final length = _summary.pointCount == 0 ? 'No route yet' : _summary.distanceLabel;
-    return '$length · ${_markers.length} markers · $_buffered to sync';
+    final route = _summary.pointCount == 0
+        ? 'No route yet'
+        : '${_summary.distanceLabel} · ${_summary.durationLabel}';
+    return '$route · ${_markers.length} markers · $_buffered to sync';
   }
 
   /// Start for the active trip, Stop for the recording in progress (whichever trip it is), nothing while busy.

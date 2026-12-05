@@ -49,7 +49,7 @@
 | FR-09 | Інтерактивна карта | — | не розпочато | частково | частково | Є карта OpenStreetMap із жестами; супутникового шару немає |
 | FR-10 | Ручна побудова маршруту | не розпочато | — | не розпочато | не розпочато | Record point записує поточну позицію, а не точку, вибрану на карті |
 | FR-11 | Запис маршруту за GPS | виконано | — | виконано | виконано | Start/Stop, фоновий запис через Foreground Service (`geolocator`), точка не рідше ніж кожні 50 м, відкидання похибки понад 150 м, синхронізація кожні 5 хв і після Stop, потім `track/finish` (спрощення 50 м). Зі справжнім сервером і на пристрої не перевірено |
-| FR-12 | Статистика маршруту | виконано | не розпочато | виконано | частково | Сервер: `track/summary` (довжина в км, перша й остання точка). Застосунок показує довжину з `track/summary` на карті й у деталях подорожі та тривалість подорожі в днях за її датами; веб довжини не показує |
+| FR-12 | Статистика маршруту | виконано | не розпочато | виконано | частково | Сервер: `track/summary` (довжина в км, перша й остання точка). Застосунок показує довжину й час у русі (без перерв) з `track/summary` на карті й у деталях подорожі, а також тривалість подорожі в днях за її датами; веб довжини не показує |
 | FR-13 | Загальна карта | не розпочато | не розпочато | не розпочато | не розпочато | |
 | FR-14 | Створення позначки | виконано | — | не розпочато | частково | Застосунок лише показує позначки (категорії й дата відвідування вже читаються з API) |
 | FR-15 | Редагування позначки | виконано | — | не розпочато | частково | |
@@ -80,7 +80,7 @@
 | FR-09 | клієнти | — | — |
 | FR-10 | — | — | — |
 | FR-11 | Tracking | `POST /api/trips/{tripId}/track/points`, `POST /api/trips/{tripId}/track/finish` | `TrackingServiceTests`, `RouteFinishTests`, `RouteGeometryTests`, `TrackPointTests`, `TrackingDbContextTests`, `TrackingMigrationsTests`, `track_point_buffer_test.dart`, `track_point_filter_test.dart`, `track_recorder_test.dart`, `http_api_client_test.dart` |
-| FR-12 | Tracking, клієнти | `GET /api/trips/{tripId}/track/summary` | `RouteFinishTests`, `RouteGeometryTests`, `http_api_client_test.dart`, `trip_details_screen_test.dart` |
+| FR-12 | Tracking, клієнти | `GET /api/trips/{tripId}/track/summary` | `RouteFinishTests`, `RouteGeometryTests`, `http_api_client_test.dart`, `route_summary_test.dart`, `trip_details_screen_test.dart` |
 | FR-13 | — | — | — |
 | FR-14 | Markers | `POST /api/trips/{tripId}/markers` | `MarkerServiceTests`, `MarkerContractTests`, `MarkerTests`, `MarkersDbContextTests`, `MarkersMigrationsTests` |
 | FR-15 | Markers, Photos | `PUT`, `DELETE /api/trips/{tripId}/markers/{markerId}` | `MarkerServiceTests`, `MarkerTests` |

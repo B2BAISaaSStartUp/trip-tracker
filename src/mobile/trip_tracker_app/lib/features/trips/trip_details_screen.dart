@@ -132,6 +132,17 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                           return _Pill(icon: Icons.straighten, label: summary.distanceLabel, color: AppColors.mint);
                         },
                       ),
+                      FutureBuilder<RouteSummary?>(
+                        future: _summary,
+                        builder: (context, snapshot) {
+                          final summary = snapshot.data;
+                          if (summary == null || summary.movingSeconds == 0) {
+                            return const SizedBox.shrink();
+                          }
+
+                          return _Pill(icon: Icons.timer_outlined, label: summary.durationLabel, color: AppColors.lilac);
+                        },
+                      ),
                       FutureBuilder<int>(
                         future: _buffered,
                         builder: (context, snapshot) => _Pill(

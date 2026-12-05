@@ -9,6 +9,12 @@ internal static class RouteGeometry
     /// <summary>The simplified route never deviates from a dropped point by more than this.</summary>
     public const double SimplificationToleranceMeters = 50;
 
+    /// <summary>A gap between two points up to this long always counts as moving.</summary>
+    public static readonly TimeSpan MaxGapWithoutPause = TimeSpan.FromMinutes(10);
+
+    /// <summary>A longer gap still counts as moving at this average speed or faster (no GPS in a metro or tunnel).</summary>
+    public const double MinMovingSpeedKmh = 1;
+
     /// <summary>Great-circle distance between two points (haversine).</summary>
     public static double DistanceMeters((double Latitude, double Longitude) a, (double Latitude, double Longitude) b)
     {
@@ -26,6 +32,43 @@ internal static class RouteGeometry
         for (var i = 1; i < points.Count; i++)
         {
             total += DistanceMeters(points[i - 1], points[i]);
+        }
+
+        return total;
+    }
+
+    /// <summary>
+    /// Time on the move: the sum of the gaps between consecutive points, leaving out pauses. A point is recorded
+    /// every 50 m, so a long gap means the phone stood still (a pause) or lost GPS while moving (a metro). A gap
+    /// counts when it is at most <see cref="MaxGapWithoutPause"/>, or when the distance covered in it gives at
+    /// least <see cref="MinMovingSpeedKmh"/>. Points must be in recording order. Lost network does not matter:
+    /// points keep the time they were recorded.
+    /// </summary>
+    public static TimeSpan MovingTime(IReadOnlyList<(double Latitude, double Longitude, DateTimeOffset RecordedAt)> points)
+    {
+        var total = TimeSpan.Zero;
+        for (var i = 1; i < points.Count; i++)
+        {
+            var gap = points[i].RecordedAt - points[i - 1].RecordedAt;
+            if (gap <= TimeSpan.Zero)
+            {
+                continue;
+            }
+
+            if (gap <= MaxGapWithoutPause)
+            {
+                total += gap;
+                continue;
+            }
+
+            var meters = DistanceMeters(
+                (points[i - 1].Latitude, points[i - 1].Longitude),
+                (points[i].Latitude, points[i].Longitude));
+            var speedKmh = meters / 1000 / gap.TotalHours;
+            if (speedKmh >= MinMovingSpeedKmh)
+            {
+                total += gap;
+            }
         }
 
         return total;

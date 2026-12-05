@@ -63,6 +63,13 @@ void main() {
     expect(find.textContaining(RegExp(r'^\d+\.\d km$')), findsOneWidget);
   });
 
+  testWidgets('shows how long the route was recorded', (tester) async {
+    await tester.pumpWidget(_host(_demoTrip(FakeApiClient.carpathiansId)));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining(RegExp(r'^(\d+ d( \d+ h)?|\d+ h( \d+ min)?|\d+ min)$')), findsOneWidget);
+  });
+
   testWidgets('a trip without a route shows no length', (tester) async {
     await tester.pumpWidget(_host(_demoTrip(FakeApiClient.odesaId)));
     await tester.pumpAndSettle();

@@ -31,7 +31,7 @@ public interface ITrackingService
     /// </summary>
     Task<Result<IReadOnlyList<TrackPointDto>, Error>> GetSimplifiedRouteAsync(Guid tripId, CancellationToken ct);
 
-    /// <summary>Length, point count and first and last recording times of the route (FR-12).</summary>
+    /// <summary>Length, point count, first and last recording times and time on the move of the route (FR-12).</summary>
     Task<Result<TrackSummaryDto, Error>> GetSummaryAsync(Guid tripId, CancellationToken ct);
 
     /// <summary>

@@ -17,6 +17,75 @@ public class RouteGeometryTests
         (Origin.Latitude + (north / MetersPerDegree),
          Origin.Longitude + (east / (MetersPerDegree * Math.Cos(Origin.Latitude * Math.PI / 180))));
 
+    private static readonly DateTimeOffset Start = new(2026, 7, 12, 9, 0, 0, TimeSpan.Zero);
+
+    /// <summary>A point <paramref name="east"/> meters from <see cref="Origin"/>, <paramref name="after"/> the start.</summary>
+    private static (double Latitude, double Longitude, DateTimeOffset RecordedAt) Timed(double east, TimeSpan after)
+    {
+        var (latitude, longitude) = At(east, 0);
+        return (latitude, longitude, Start + after);
+    }
+
+    private static TimeSpan Minutes(double minutes) => TimeSpan.FromMinutes(minutes);
+
+    [Fact]
+    public void MovingTime_Walking_CountsEveryGap()
+    {
+        // 50 m about every 40 seconds.
+        var walk = Enumerable.Range(0, 10).Select(i => Timed(i * 50, TimeSpan.FromSeconds(i * 40))).ToList();
+
+        Assert.Equal(TimeSpan.FromSeconds(360), RouteGeometry.MovingTime(walk));
+    }
+
+    [Fact]
+    public void MovingTime_LongStopInACafe_IsAPause()
+    {
+        // 25 minutes, then only 60 m further: about 0.14 km/h.
+        var route = new[] { Timed(0, Minutes(0)), Timed(50, Minutes(1)), Timed(110, Minutes(26)), Timed(160, Minutes(27)) };
+
+        Assert.Equal(Minutes(2), RouteGeometry.MovingTime(route));
+    }
+
+    [Fact]
+    public void MovingTime_MetroWithoutGps_CountsAsMoving()
+    {
+        // 20 minutes without points, then 8 km further: 24 km/h.
+        var route = new[] { Timed(0, Minutes(0)), Timed(50, Minutes(1)), Timed(8050, Minutes(21)), Timed(8100, Minutes(22)) };
+
+        Assert.Equal(Minutes(22), RouteGeometry.MovingTime(route));
+    }
+
+    [Fact]
+    public void MovingTime_StopInTheEveningStartInTheMorning_LeavesOutTheNight()
+    {
+        // An hour each day; 14 hours and 2 km between: about 0.14 km/h.
+        var route = new[]
+        {
+            Timed(0, Minutes(0)),
+            Timed(3000, Minutes(60)),
+            Timed(5000, Minutes(60 + (14 * 60))),
+            Timed(8000, Minutes(120 + (14 * 60))),
+        };
+
+        Assert.Equal(Minutes(120), RouteGeometry.MovingTime(route));
+    }
+
+    [Fact]
+    public void MovingTime_GapOfExactly10Minutes_StillCounts()
+    {
+        var route = new[] { Timed(0, Minutes(0)), Timed(60, Minutes(10)) };
+
+        Assert.Equal(Minutes(10), RouteGeometry.MovingTime(route));
+    }
+
+    [Fact]
+    public void MovingTime_FewerThanTwoPointsOrSameTime_IsZero()
+    {
+        Assert.Equal(TimeSpan.Zero, RouteGeometry.MovingTime([]));
+        Assert.Equal(TimeSpan.Zero, RouteGeometry.MovingTime([Timed(0, Minutes(0))]));
+        Assert.Equal(TimeSpan.Zero, RouteGeometry.MovingTime([Timed(0, Minutes(5)), Timed(100, Minutes(5))]));
+    }
+
     [Fact]
     public void Simplify_NoPoints_ReturnsEmpty()
     {
@@ -110,6 +179,38 @@ public class RouteGeometryTests
                 Assert.True(deviation <= Tolerance + 0.01, $"Point {i} is {deviation:F1} m off the simplified line.");
             }
         }
+    }
+
+    // TT-28 acceptance: a long recorded walk shrinks to fewer than 500 points, none dropped farther than 50 m.
+    [Fact]
+    public void Simplify_5000PointWalk_KeepsFewerThan500PointsWithinTheTolerance()
+    {
+        var random = new Random(7);
+        var route = Enumerable.Range(0, 5_000)
+            .Select(i => At((i * 10) + random.Next(-10, 10), (Math.Sin(i / 200.0) * 300) + random.Next(-10, 10)))
+            .ToList();
+
+        var keep = RouteGeometry.Simplify(route, Tolerance);
+
+        var kept = Enumerable.Range(0, route.Count).Where(i => keep[i]).ToList();
+        Assert.InRange(kept.Count, 2, 499);
+        for (var k = 0; k < kept.Count - 1; k++)
+        {
+            for (var i = kept[k] + 1; i < kept[k + 1]; i++)
+            {
+                var deviation = RouteGeometry.DistanceToSegmentMeters(route[i], route[kept[k]], route[kept[k + 1]]);
+                Assert.True(deviation <= Tolerance + 0.01, $"Point {i} is {deviation:F1} m off the simplified line.");
+            }
+        }
+    }
+
+    [Fact]
+    public void Simplify_SameRouteTwice_GivesTheSameResult()
+    {
+        var random = new Random(11);
+        var route = Enumerable.Range(0, 500).Select(i => At(i * 20, random.Next(-80, 80))).ToList();
+
+        Assert.Equal(RouteGeometry.Simplify(route, Tolerance), RouteGeometry.Simplify(route, Tolerance));
     }
 
     [Fact]

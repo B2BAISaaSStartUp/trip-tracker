@@ -47,6 +47,36 @@ public class RouteFinishTests
         Assert.Equal(5, full.Value.Count);
     }
 
+    // The simplified route is a subset of the recorded points; the recorded points themselves are not changed.
+    [Fact]
+    public async Task Finish_KeepsASubsetOfTheOriginalPointsUnchanged()
+    {
+        var route = new[] { At(0, 0, 0), At(250, 20, 1), At(500, 0, 2), At(500, 250, 3), At(500, 500, 4) };
+        await _bed.UploadAsync(route);
+        var before = (await _bed.Service.GetRouteAsync(TrackingTestBed.Trip, CancellationToken.None)).Value;
+
+        await FinishAsync();
+
+        var after = (await _bed.Service.GetRouteAsync(TrackingTestBed.Trip, CancellationToken.None)).Value;
+        var simplified = await SimplifiedAsync();
+        Assert.Equal(before, after);
+        Assert.All(simplified, p => Assert.Contains(p, after));
+        Assert.True(simplified.Count < after.Count);
+    }
+
+    [Fact]
+    public async Task Finish_Twice_GivesTheSameSimplifiedRoute()
+    {
+        await _bed.UploadAsync(At(0, 0, 0), At(250, 20, 1), At(500, 0, 2), At(500, 250, 3), At(500, 500, 4));
+
+        await FinishAsync();
+        var first = await SimplifiedAsync();
+        await FinishAsync();
+        var second = await SimplifiedAsync();
+
+        Assert.Equal(first, second);
+    }
+
     [Fact]
     public async Task Finish_DropsGpsNoiseWithin50Meters()
     {
@@ -109,7 +139,7 @@ public class RouteFinishTests
     {
         var summary = await _bed.Service.GetSummaryAsync(TrackingTestBed.Trip, CancellationToken.None);
 
-        Assert.Equal(new TrackSummaryDto(0, 0, null, null), summary.Value);
+        Assert.Equal(new TrackSummaryDto(0, 0, null, null, 0), summary.Value);
     }
 
     [Fact]
@@ -124,6 +154,19 @@ public class RouteFinishTests
         Assert.Equal(3, summary.PointCount);
         Assert.Equal(TrackingTestBed.Start, summary.StartedAt);
         Assert.Equal(TrackingTestBed.Start.AddMinutes(30), summary.EndedAt);
+    }
+
+    // Stop, then Start again the next morning: the night is not time on the move.
+    [Fact]
+    public async Task Summary_MovingTime_LeavesOutThePauseBetweenTwoRecordings()
+    {
+        await _bed.UploadAsync(At(0, 0, 0), At(300, 0, 5), At(600, 0, 10));
+        await _bed.UploadAsync(At(800, 0, 24 * 60), At(1100, 0, (24 * 60) + 5));
+
+        var summary = (await _bed.Service.GetSummaryAsync(TrackingTestBed.Trip, CancellationToken.None)).Value;
+
+        Assert.Equal(15L * 60, summary.MovingSeconds);
+        Assert.Equal(TrackingTestBed.Start.AddMinutes((24 * 60) + 5), summary.EndedAt);
     }
 
     [Fact]
