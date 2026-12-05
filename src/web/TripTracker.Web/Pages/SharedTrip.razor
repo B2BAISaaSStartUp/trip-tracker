@@ -1,0 +1,97 @@
+@page "/shared/{Token}"
+@attribute [AllowAnonymous]
+@layout GuestLayout
+@using TripTracker.SharedKernel.TripTracker.SharedKernel
+@using TripTracker.SharedKernel.TripTracker.Trips
+@implements IDisposable
+@inject IApiClient Api
+
+<PageTitle>@Heading - TripTracker</PageTitle>
+
+@* One heading for every state: focus moves to it after navigation and must not be lost when the trip arrives. *@
+<MudText Typo="Typo.h4" HtmlTag="h1" GutterBottom="true" Class="trip-title">@Heading</MudText>
+
+@if (_loading)
+{
+    <MudProgressCircular Indeterminate="true" aria-label="Loading the trip" />
+}
+else if (_notFound)
+{
+    @* One text for a wrong link, a private trip and a hidden one: which it is, is not the visitor's business. *@
+    <MudText>This link does not lead to a trip that you can see.</MudText>
+}
+else if (_trip is null)
+{
+    <ErrorAlert Errors="@([ClientErrors.TripNotLoaded])" />
+}
+else
+{
+    <TripOverview @key="_requestedToken"
+                  TripId="_trip.Id"
+                  ShareToken="@_requestedToken"
+                  StartDate="_trip.StartDate"
+                  EndDate="_trip.EndDate"
+                  Description="@_trip.Description" />
+}
+
+@code {
+    private bool _loading = true;
+    private bool _notFound;
+    private SharedTripDto? _trip;
+
+    private string? _requestedToken;
+    private CancellationTokenSource? _cancellation;
+
+    /// <summary>The share token of the trip, taken from the address. It is never written on the page.</summary>
+    [Parameter]
+    public string Token { get; set; } = string.Empty;
+
+    private string Heading => _trip?.Title ?? (_notFound ? "Trip not found" : "Trip");
+
+    // Parameters are also set again when the page is only re-rendered.
+    protected override Task OnParametersSetAsync() => Token == _requestedToken ? Task.CompletedTask : LoadAsync();
+
+    public void Dispose() => CancelLoading();
+
+    private async Task LoadAsync()
+    {
+        CancelLoading();
+        _cancellation = new CancellationTokenSource();
+        var token = _cancellation.Token;
+
+        var shareToken = Token;
+        _requestedToken = shareToken;
+        _trip = null;
+        _notFound = false;
+        _loading = true;
+
+        try
+        {
+            var result = await Api.GetSharedTripAsync(shareToken, token);
+            if (token.IsCancellationRequested)
+            {
+                // The page was left, or shows another link by now.
+                return;
+            }
+
+            _loading = false;
+            if (!result.IsSuccess)
+            {
+                _notFound = result.Errors.Any(error => error.Type is ErrorType.NOT_FOUND or ErrorType.FORBIDDEN);
+                return;
+            }
+
+            _trip = result.Value;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+    }
+
+    private void CancelLoading()
+    {
+        _cancellation?.Cancel();
+        _cancellation?.Dispose();
+        _cancellation = null;
+    }
+}

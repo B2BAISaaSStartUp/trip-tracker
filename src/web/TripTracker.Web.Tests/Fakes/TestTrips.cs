@@ -20,6 +20,14 @@ internal static class TestTrips
         new DateTimeOffset(2026, 11, 1, 8, 30, 0, TimeSpan.Zero),
         new DateTimeOffset(2026, 11, 2, 9, 0, 0, TimeSpan.Zero));
 
+    public static SharedTripDto Shared(string title, DateOnly start, DateOnly end) => new(
+        Guid.NewGuid(),
+        title,
+        null,
+        start,
+        end,
+        TripAccessLevel.ByLink);
+
     public static TrackPointDto Point(double latitude, double longitude) => new(
         Guid.NewGuid(),
         latitude,

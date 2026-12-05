@@ -1,0 +1,17 @@
+@inherits LayoutComponentBase
+
+@* For pages that need no sign-in and lead nowhere else: no menu, no account, nothing to press. *@
+<MudThemeProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1">
+        <MudText Typo="Typo.h6" Class="ml-3">TripTracker</MudText>
+    </MudAppBar>
+    <MudMainContent>
+        <main id="main-content">
+            <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+                @Body
+            </MudContainer>
+        </main>
+    </MudMainContent>
+</MudLayout>

@@ -13,10 +13,13 @@
         <dt>Planned duration</dt>
         <dd>@DisplayText.Days(StartDate, EndDate)</dd>
     </div>
-    <div>
-        <dt>Who can see it</dt>
-        <dd>@DisplayText.Access(AccessLevel)</dd>
-    </div>
+    @if (AccessLevel is { } level)
+    {
+        <div>
+            <dt>Who can see it</dt>
+            <dd>@DisplayText.Access(level)</dd>
+        </div>
+    }
     @if (Statistics is { PointCount: > 0 } statistics)
     {
         <div>
@@ -132,9 +135,16 @@ else
     [Parameter]
     public string? Description { get; set; }
 
-    /// <summary>Who may see the trip.</summary>
-    [Parameter, EditorRequired]
-    public TripAccessLevel AccessLevel { get; set; }
+    /// <summary>Who may see the trip. Left out where that is not the reader's business.</summary>
+    [Parameter]
+    public TripAccessLevel? AccessLevel { get; set; }
+
+    /// <summary>
+    /// The token of the share link the trip was opened with. When set, everything is asked for as a guest; otherwise
+    /// as the signed-in user.
+    /// </summary>
+    [Parameter]
+    public string? ShareToken { get; set; }
 
     private TrackSummaryDto? Statistics => _summary is { IsSuccess: true } ? _summary.Value : null;
 
@@ -153,19 +163,31 @@ else
         try
         {
             await Task.WhenAll(
-                LoadPartAsync(Api.GetTrackSummaryAsync(TripId, token), answer => _summary = answer, token),
-                LoadMapAsync(TripId, token));
+                LoadPartAsync(GetSummaryAsync(token), answer => _summary = answer, token),
+                LoadMapAsync(token));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
         }
     }
 
-    private async Task LoadMapAsync(Guid id, CancellationToken token)
+    private Task<ApiResult<TrackSummaryDto>> GetSummaryAsync(CancellationToken token) => ShareToken is null
+        ? Api.GetTrackSummaryAsync(TripId, token)
+        : Api.GetSharedTrackSummaryAsync(TripId, ShareToken, token);
+
+    private Task<ApiResult<IReadOnlyList<TrackPointDto>>> GetRouteAsync(CancellationToken token) => ShareToken is null
+        ? Api.GetSimplifiedRouteAsync(TripId, token)
+        : Api.GetSharedRouteAsync(TripId, ShareToken, token);
+
+    private Task<ApiResult<IReadOnlyList<MarkerDto>>> GetMarkersAsync(CancellationToken token) => ShareToken is null
+        ? Api.GetMarkersAsync(TripId, token)
+        : Api.GetSharedMarkersAsync(TripId, ShareToken, token);
+
+    private async Task LoadMapAsync(CancellationToken token)
     {
         await Task.WhenAll(
-            LoadPartAsync(Api.GetSimplifiedRouteAsync(id, token), answer => _route = answer, token),
-            LoadPartAsync(Api.GetMarkersAsync(id, token), answer => _markers = answer, token));
+            LoadPartAsync(GetRouteAsync(token), answer => _route = answer, token),
+            LoadPartAsync(GetMarkersAsync(token), answer => _markers = answer, token));
         if (token.IsCancellationRequested)
         {
             return;
