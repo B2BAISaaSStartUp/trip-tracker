@@ -7,6 +7,9 @@ namespace TripTracker.SharedKernel.TripTracker.Framework.Middlewares;
 
 public class ExceptionMiddleware
 {
+    private const string InternalErrorCode = "server.internal";
+    private const string InternalErrorMessage = "An unexpected error occurred.";
+
     private readonly RequestDelegate _next;
     private readonly ILogger<ExceptionMiddleware> _logger;
 
@@ -30,16 +33,12 @@ public class ExceptionMiddleware
 
     private async Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
-        _logger.LogError(exception, exception.Message);
+        // The details go to the log only: an exception message can name hosts, tables, file paths or secrets.
+        _logger.LogError(exception, "Unhandled exception while processing a {Method} request.", context.Request.Method);
 
-        (int statusCode, Error error) = exception switch
-        {
-            _ => (StatusCodes.Status500InternalServerError, Error.Failure("server.internal", exception.Message))
-        };
-
-        var envelope = Envelope.Error(error);
+        var envelope = Envelope.Error(Error.Failure(InternalErrorCode, InternalErrorMessage));
         context.Response.ContentType = "application/json";
-        context.Response.StatusCode = statusCode;
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
 
         await context.Response.WriteAsJsonAsync(envelope);
     }
