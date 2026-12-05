@@ -1,8 +1,6 @@
 @page "/trips/{Id:guid}"
 @attribute [Authorize]
-@using TripTracker.SharedKernel.TripTracker.Markers
 @using TripTracker.SharedKernel.TripTracker.SharedKernel
-@using TripTracker.SharedKernel.TripTracker.Tracking
 @using TripTracker.SharedKernel.TripTracker.Trips
 @implements IDisposable
 @inject IApiClient Api
@@ -29,120 +27,18 @@ else if (_trip is null)
 }
 else
 {
-    <dl class="trip-facts">
-        <div>
-            <dt>Dates</dt>
-            <dd>@DisplayText.Date(_trip.StartDate) – @DisplayText.Date(_trip.EndDate)</dd>
-        </div>
-        <div>
-            <dt>Planned duration</dt>
-            <dd>@DisplayText.Days(_trip.StartDate, _trip.EndDate)</dd>
-        </div>
-        <div>
-            <dt>Who can see it</dt>
-            <dd>@DisplayText.Access(_trip.AccessLevel)</dd>
-        </div>
-        @if (Statistics is { PointCount: > 0 } statistics)
-        {
-            <div>
-                <dt>Distance</dt>
-                <dd>@DisplayText.Distance(statistics.DistanceKm)</dd>
-            </div>
-            <div>
-                <dt>Route points</dt>
-                <dd>@statistics.PointCount</dd>
-            </div>
-            @if (statistics.MovingSeconds > 0)
-            {
-                <div>
-                    <dt>Recorded time on the move</dt>
-                    <dd>@DisplayText.RecordedTime(statistics.MovingSeconds)</dd>
-                </div>
-            }
-        }
-    </dl>
-
-    @if (_summary is { IsSuccess: false })
-    {
-        <MudText Class="mb-4">The distance and recorded time could not be loaded.</MudText>
-    }
-
-    @if (string.IsNullOrWhiteSpace(_trip.Description))
-    {
-        <MudText Class="trip-no-description">No description.</MudText>
-    }
-    else
-    {
-        <p class="trip-description">@_trip.Description</p>
-    }
-
-    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mt-6" GutterBottom="true">Route</MudText>
-
-    @if (!HasRoutePoints)
-    {
-        if (_route is { IsSuccess: true } || Statistics is { PointCount: 0 })
-        {
-            <MudText Class="mb-2">No route recorded</MudText>
-        }
-        else if (_route is not null)
-        {
-            <MudText Class="mb-2">The route could not be loaded.</MudText>
-        }
-    }
-
-    @if (_mapData is null)
-    {
-        <MudProgressCircular Indeterminate="true" aria-label="Loading the map" />
-    }
-    else if (_mapData.Route.Count > 0 || _mapData.Markers.Count > 0)
-    {
-        <TripMap @key="_mapData" Route="_mapData.Route" Markers="_mapData.Markers" />
-    }
-
-    @* The list says what the map shows, also to those who cannot use the map. *@
-    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mt-6" GutterBottom="true">Markers</MudText>
-
-    @if (_markers is null)
-    {
-        <MudProgressCircular Indeterminate="true" aria-label="Loading the markers" />
-    }
-    else if (!_markers.IsSuccess)
-    {
-        <MudText>The markers could not be loaded.</MudText>
-    }
-    else if (_markers.Value.Count == 0)
-    {
-        <MudText>No markers yet</MudText>
-    }
-    else
-    {
-        <MudTable Items="_markers.Value" Breakpoint="Breakpoint.Sm" Class="trips-table markers-table">
-            <HeaderContent>
-                <MudTh>Name</MudTh>
-                <MudTh>Category</MudTh>
-                <MudTh>Visit date</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Name"><span class="trip-title">@context.Title</span></MudTd>
-                <MudTd DataLabel="Category">@context.Category</MudTd>
-                <MudTd DataLabel="Visit date">@DisplayText.VisitDate(context.VisitDate)</MudTd>
-            </RowTemplate>
-        </MudTable>
-    }
+    <TripOverview @key="_trip.Id"
+                  TripId="_trip.Id"
+                  StartDate="_trip.StartDate"
+                  EndDate="_trip.EndDate"
+                  Description="@_trip.Description"
+                  AccessLevel="_trip.AccessLevel" />
 }
 
 @code {
     private bool _loading = true;
     private bool _notFound;
     private TripDto? _trip;
-
-    // The parts of the page besides the trip. Each is null while it is on its way and fails on its own.
-    private ApiResult<TrackSummaryDto>? _summary;
-    private ApiResult<IReadOnlyList<TrackPointDto>>? _route;
-    private ApiResult<IReadOnlyList<MarkerDto>>? _markers;
-
-    // Set once the route and the markers have both answered, so that the map is drawn once.
-    private MapData? _mapData;
 
     private Guid? _requestedId;
     private CancellationTokenSource? _cancellation;
@@ -152,10 +48,6 @@ else
     public Guid Id { get; set; }
 
     private string Heading => _trip?.Title ?? (_notFound ? "Trip not found" : "Trip");
-
-    private TrackSummaryDto? Statistics => _summary is { IsSuccess: true } ? _summary.Value : null;
-
-    private bool HasRoutePoints => _route is { IsSuccess: true } && _route.Value.Count > 0;
 
     // Parameters are also set again when the page is only re-rendered, for example on a change of the session.
     protected override Task OnParametersSetAsync() => Id == _requestedId ? Task.CompletedTask : LoadAsync();
@@ -173,10 +65,6 @@ else
         _requestedId = id;
         _trip = null;
         _notFound = false;
-        _summary = null;
-        _route = null;
-        _markers = null;
-        _mapData = null;
         _loading = true;
 
         try
@@ -195,55 +83,12 @@ else
                 return;
             }
 
-            // The trip is shown at once; the rest arrives in its own time.
             _trip = result.Value;
-            StateHasChanged();
-            await Task.WhenAll(
-                LoadPartAsync(Api.GetTrackSummaryAsync(id, token), answer => _summary = answer, token),
-                LoadMapAsync(id, token));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
         }
     }
-
-    private async Task LoadMapAsync(Guid id, CancellationToken token)
-    {
-        await Task.WhenAll(
-            LoadPartAsync(Api.GetSimplifiedRouteAsync(id, token), answer => _route = answer, token),
-            LoadPartAsync(Api.GetMarkersAsync(id, token), answer => _markers = answer, token));
-        if (token.IsCancellationRequested)
-        {
-            return;
-        }
-
-        // Whatever could not be loaded is left off the map.
-        _mapData = new MapData(
-            _route is { IsSuccess: true }
-                ? _route.Value.Select(point => new MapPoint(point.Latitude, point.Longitude)).ToList()
-                : [],
-            _markers is { IsSuccess: true }
-                ? _markers.Value.Select(ToMapMarker).ToList()
-                : []);
-        StateHasChanged();
-    }
-
-    private async Task LoadPartAsync<T>(Task<ApiResult<T>> call, Action<ApiResult<T>> keep, CancellationToken token)
-        where T : class
-    {
-        var answer = await call;
-        if (!token.IsCancellationRequested)
-        {
-            keep(answer);
-            StateHasChanged();
-        }
-    }
-
-    private static MapMarker ToMapMarker(MarkerDto marker) => new(
-        marker.Latitude,
-        marker.Longitude,
-        marker.Title,
-        DisplayText.MarkerDetails(marker.Category, marker.VisitDate));
 
     private void CancelLoading()
     {
@@ -251,6 +96,4 @@ else
         _cancellation?.Dispose();
         _cancellation = null;
     }
-
-    private sealed record MapData(IReadOnlyList<MapPoint> Route, IReadOnlyList<MapMarker> Markers);
 }

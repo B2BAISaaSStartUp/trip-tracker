@@ -47,6 +47,9 @@ internal sealed class FakeApiClient : IApiClient
     /// <summary>Ids whose route, summary or markers were asked for.</summary>
     public List<Guid> TripPartRequests { get; } = [];
 
+    /// <summary>The cancellation tokens passed to those calls, in call order.</summary>
+    public List<CancellationToken> TripPartTokens { get; } = [];
+
     /// <summary>
     /// Answers to <see cref="GetSharedTripAsync"/>, used up in order. A task that is not complete keeps the page
     /// waiting.
@@ -95,18 +98,21 @@ internal sealed class FakeApiClient : IApiClient
         CancellationToken ct = default)
     {
         TripPartRequests.Add(tripId);
+        TripPartTokens.Add(ct);
         return RouteAnswer ?? Task.FromResult(RouteResult);
     }
 
     public Task<ApiResult<TrackSummaryDto>> GetTrackSummaryAsync(Guid tripId, CancellationToken ct = default)
     {
         TripPartRequests.Add(tripId);
+        TripPartTokens.Add(ct);
         return Task.FromResult(SummaryResult);
     }
 
     public Task<ApiResult<IReadOnlyList<MarkerDto>>> GetMarkersAsync(Guid tripId, CancellationToken ct = default)
     {
         TripPartRequests.Add(tripId);
+        TripPartTokens.Add(ct);
         return Task.FromResult(MarkersResult);
     }
 
