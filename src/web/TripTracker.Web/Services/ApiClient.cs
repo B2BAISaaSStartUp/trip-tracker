@@ -63,9 +63,48 @@ public sealed class ApiClient : IApiClient
     public Task<ApiResult<IReadOnlyList<MarkerDto>>> GetMarkersAsync(Guid tripId, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<MarkerDto>>($"api/trips/{tripId}/markers", ct);
 
+    /// <inheritdoc />
+    public Task<ApiResult<SharedTripDto>> GetSharedTripAsync(string shareToken, CancellationToken ct = default) =>
+        GetAsGuestAsync<SharedTripDto>($"api/trips/shared/{Uri.EscapeDataString(shareToken)}", ct);
+
+    /// <inheritdoc />
+    public Task<ApiResult<IReadOnlyList<TrackPointDto>>> GetSharedRouteAsync(
+        Guid tripId,
+        string shareToken,
+        CancellationToken ct = default) =>
+        GetAsGuestAsync<IReadOnlyList<TrackPointDto>>(
+            $"api/trips/{tripId}/track?simplified=true&shareToken={Uri.EscapeDataString(shareToken)}",
+            ct);
+
+    /// <inheritdoc />
+    public Task<ApiResult<TrackSummaryDto>> GetSharedTrackSummaryAsync(
+        Guid tripId,
+        string shareToken,
+        CancellationToken ct = default) =>
+        GetAsGuestAsync<TrackSummaryDto>(
+            $"api/trips/{tripId}/track/summary?shareToken={Uri.EscapeDataString(shareToken)}",
+            ct);
+
+    /// <inheritdoc />
+    public Task<ApiResult<IReadOnlyList<MarkerDto>>> GetSharedMarkersAsync(
+        Guid tripId,
+        string shareToken,
+        CancellationToken ct = default) =>
+        GetAsGuestAsync<IReadOnlyList<MarkerDto>>(
+            $"api/trips/{tripId}/markers?shareToken={Uri.EscapeDataString(shareToken)}",
+            ct);
+
     private Task<ApiResult<T>> GetAsync<T>(string route, CancellationToken ct)
         where T : class =>
         SendAsync<T>(new HttpRequestMessage(HttpMethod.Get, route), ct);
+
+    private Task<ApiResult<T>> GetAsGuestAsync<T>(string route, CancellationToken ct)
+        where T : class
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, route);
+        request.Options.Set(GuestRequest.Mark, true);
+        return SendAsync<T>(request, ct);
+    }
 
     private Task<ApiResult<T>> PostAsync<T>(string route, object body, CancellationToken ct)
         where T : class =>

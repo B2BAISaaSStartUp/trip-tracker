@@ -5,7 +5,7 @@ namespace TripTracker.Web.Services;
 
 /// <summary>
 /// Adds the access token to API requests. A 401 answer ends the session, which sends the user from a
-/// protected page to the login page.
+/// protected page to the login page. Requests marked with <see cref="GuestRequest"/> are passed on untouched.
 /// </summary>
 public sealed class BearerTokenHandler : DelegatingHandler
 {
@@ -20,6 +20,11 @@ public sealed class BearerTokenHandler : DelegatingHandler
     /// <inheritdoc />
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        if (request.Options.TryGetValue(GuestRequest.Mark, out var asGuest) && asGuest)
+        {
+            return await base.SendAsync(request, cancellationToken);
+        }
+
         var token = await _session.GetAccessTokenAsync();
         if (token is not null)
         {

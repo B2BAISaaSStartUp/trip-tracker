@@ -47,6 +47,21 @@ internal sealed class FakeApiClient : IApiClient
     /// <summary>Ids whose route, summary or markers were asked for.</summary>
     public List<Guid> TripPartRequests { get; } = [];
 
+    /// <summary>
+    /// Answers to <see cref="GetSharedTripAsync"/>, used up in order. A task that is not complete keeps the page
+    /// waiting.
+    /// </summary>
+    public Queue<Task<ApiResult<SharedTripDto>>> SharedTripAnswers { get; } = new();
+
+    /// <summary>Share tokens asked for with <see cref="GetSharedTripAsync"/>, in call order.</summary>
+    public List<string> SharedTripRequests { get; } = [];
+
+    /// <summary>The cancellation tokens passed to <see cref="GetSharedTripAsync"/>, in call order.</summary>
+    public List<CancellationToken> SharedTripTokens { get; } = [];
+
+    /// <summary>The trip id and share token of every guest call for a route, summary or markers.</summary>
+    public List<(Guid TripId, string ShareToken)> SharedPartRequests { get; } = [];
+
     public Task<ApiResult<AuthResponse>> RegisterAsync(RegisterRequest request, CancellationToken ct = default)
     {
         Registrations.Add(request);
@@ -92,6 +107,43 @@ internal sealed class FakeApiClient : IApiClient
     public Task<ApiResult<IReadOnlyList<MarkerDto>>> GetMarkersAsync(Guid tripId, CancellationToken ct = default)
     {
         TripPartRequests.Add(tripId);
+        return Task.FromResult(MarkersResult);
+    }
+
+    public Task<ApiResult<SharedTripDto>> GetSharedTripAsync(string shareToken, CancellationToken ct = default)
+    {
+        SharedTripRequests.Add(shareToken);
+        SharedTripTokens.Add(ct);
+        return SharedTripAnswers.Dequeue();
+    }
+
+    /// <summary>Prepares the next answer to <see cref="GetSharedTripAsync"/>.</summary>
+    public void AnswerSharedTrip(ApiResult<SharedTripDto> result) => SharedTripAnswers.Enqueue(Task.FromResult(result));
+
+    public Task<ApiResult<IReadOnlyList<TrackPointDto>>> GetSharedRouteAsync(
+        Guid tripId,
+        string shareToken,
+        CancellationToken ct = default)
+    {
+        SharedPartRequests.Add((tripId, shareToken));
+        return RouteAnswer ?? Task.FromResult(RouteResult);
+    }
+
+    public Task<ApiResult<TrackSummaryDto>> GetSharedTrackSummaryAsync(
+        Guid tripId,
+        string shareToken,
+        CancellationToken ct = default)
+    {
+        SharedPartRequests.Add((tripId, shareToken));
+        return Task.FromResult(SummaryResult);
+    }
+
+    public Task<ApiResult<IReadOnlyList<MarkerDto>>> GetSharedMarkersAsync(
+        Guid tripId,
+        string shareToken,
+        CancellationToken ct = default)
+    {
+        SharedPartRequests.Add((tripId, shareToken));
         return Task.FromResult(MarkersResult);
     }
 }

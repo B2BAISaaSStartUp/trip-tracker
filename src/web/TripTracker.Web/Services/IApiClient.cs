@@ -36,4 +36,37 @@ public interface IApiClient
 
     /// <summary>Lists the markers of a trip, oldest first (<c>GET api/trips/{id}/markers</c>).</summary>
     Task<ApiResult<IReadOnlyList<MarkerDto>>> GetMarkersAsync(Guid tripId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Gets the trip behind a share link (<c>GET api/trips/shared/{shareToken}</c>). Like the other calls for a
+    /// shared trip, it is made as a guest, so that the answer does not depend on who is signed in.
+    /// </summary>
+    Task<ApiResult<SharedTripDto>> GetSharedTripAsync(string shareToken, CancellationToken ct = default);
+
+    /// <summary>
+    /// <see cref="GetSimplifiedRouteAsync"/> as a guest with a share link
+    /// (<c>GET api/trips/{id}/track?simplified=true&amp;shareToken={shareToken}</c>).
+    /// </summary>
+    Task<ApiResult<IReadOnlyList<TrackPointDto>>> GetSharedRouteAsync(
+        Guid tripId,
+        string shareToken,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// <see cref="GetTrackSummaryAsync"/> as a guest with a share link
+    /// (<c>GET api/trips/{id}/track/summary?shareToken={shareToken}</c>).
+    /// </summary>
+    Task<ApiResult<TrackSummaryDto>> GetSharedTrackSummaryAsync(
+        Guid tripId,
+        string shareToken,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// <see cref="GetMarkersAsync"/> as a guest with a share link
+    /// (<c>GET api/trips/{id}/markers?shareToken={shareToken}</c>).
+    /// </summary>
+    Task<ApiResult<IReadOnlyList<MarkerDto>>> GetSharedMarkersAsync(
+        Guid tripId,
+        string shareToken,
+        CancellationToken ct = default);
 }
