@@ -29,7 +29,7 @@ public class TripsTripCountSourceTests
     [Fact]
     public async Task Count_PassesTheErrorOn()
     {
-        var error = Error.Forbidden("trip.user.not.authenticated", "You must be signed in to do this");
+        var error = Error.Unauthorized("trip.user.not.authenticated", "You must be signed in to do this");
         _trips.Answer = error;
 
         var result = await new TripsTripCountSource(_trips).CountOwnTripsAsync(CancellationToken.None);

@@ -162,13 +162,13 @@ public class TrackingServiceTests
     }
 
     [Fact]
-    public async Task Upload_WhenNotSignedIn_IsForbidden()
+    public async Task Upload_WhenNotSignedIn_IsUnauthorized()
     {
         _bed.User.SignOut();
 
         var result = await _bed.UploadAsync(TrackingTestBed.Point());
 
-        ErrorAssert.Fails(result, ErrorType.FORBIDDEN, "tracking.user.not.authenticated");
+        ErrorAssert.Fails(result, ErrorType.UNAUTHORIZED, "tracking.user.not.authenticated");
         Assert.Empty(_bed.Repository.All);
     }
 
@@ -207,13 +207,13 @@ public class TrackingServiceTests
     }
 
     [Fact]
-    public async Task Finish_WhenNotSignedIn_IsForbidden()
+    public async Task Finish_WhenNotSignedIn_IsUnauthorized()
     {
         _bed.User.SignOut();
 
         var result = await _bed.Service.FinishRecordingAsync(TrackingTestBed.Trip, CancellationToken.None);
 
-        ErrorAssert.Fails(result, ErrorType.FORBIDDEN, "tracking.user.not.authenticated");
+        ErrorAssert.Fails(result, ErrorType.UNAUTHORIZED, "tracking.user.not.authenticated");
     }
 
     [Fact]

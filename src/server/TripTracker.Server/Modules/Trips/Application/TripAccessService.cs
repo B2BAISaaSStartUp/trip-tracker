@@ -40,9 +40,13 @@ internal sealed class TripAccessService : ITripAccess
             return TripErrors.NotFound();
         }
 
-        return request.Kind == TripAccessKind.Read
-            ? UnitResult.Success<Error>()
-            : TripErrors.NotOwner();
+        if (request.Kind == TripAccessKind.Read)
+        {
+            return UnitResult.Success<Error>();
+        }
+
+        // A guest is asked to sign in; a signed-in user who is not the owner is refused.
+        return request.UserId is null ? TripErrors.NotAuthenticated() : TripErrors.NotOwner();
     }
 
     private static bool IsVisibleToNonOwner(Trip trip, string? shareToken) =>

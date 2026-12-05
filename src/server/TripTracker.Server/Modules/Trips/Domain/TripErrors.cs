@@ -12,7 +12,7 @@ internal static class TripErrors
         Error.Forbidden("trip.access.forbidden", "You do not have permission to modify this trip");
 
     public static Error NotAuthenticated() =>
-        Error.Forbidden("trip.user.not.authenticated", "You must be signed in to do this");
+        Error.Unauthorized("trip.user.not.authenticated", "You must be signed in to do this");
 
     public static Error InvalidDates() =>
         Error.Validation("trip.dates.invalid", "EndDate must not be earlier than StartDate", "EndDate");
