@@ -2,9 +2,12 @@ using System.Reflection;
 using Bunit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Services;
+using TripTracker.SharedKernel.TripTracker.Markers;
 using TripTracker.SharedKernel.TripTracker.SharedKernel;
+using TripTracker.SharedKernel.TripTracker.Tracking;
 using TripTracker.SharedKernel.TripTracker.Trips;
 using TripTracker.Web.Models;
 using TripTracker.Web.Pages;
@@ -23,12 +26,14 @@ public sealed class TripDetailsPageTests : IAsyncLifetime
 
     private readonly BunitContext _context = new();
     private readonly FakeApiClient _api = new();
+    private readonly FakeMapRenderer _maps = new();
 
     public TripDetailsPageTests()
     {
         _context.JSInterop.Mode = JSRuntimeMode.Loose;
         _context.Services.AddMudServices();
         _context.Services.AddSingleton<IApiClient>(_api);
+        _context.Services.AddSingleton<IMapRenderer>(_maps);
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -117,34 +122,34 @@ public sealed class TripDetailsPageTests : IAsyncLifetime
     }
 
     [Fact]
-    public void TripDetails_TryAgain_LoadsTheTrip()
+    public async Task TripDetails_TryAgain_LoadsTheTrip()
     {
         _api.AnswerTrip(Failure(new ApiError("client.network.unreachable", "Unreachable.", ErrorType.FAILURE)));
         _api.AnswerTrip(Success(Lviv));
         var page = Render(Lviv.Id);
 
-        page.FindAll("button").Single(b => b.TextContent.Trim() == "Try again").Click();
+        await page.FindAll("button").Single(b => b.TextContent.Trim() == "Try again").ClickAsync(new MouseEventArgs());
 
-        page.WaitForAssertion(() => Assert.Equal("Lviv weekend", page.Find("h1").TextContent.Trim()));
+        Assert.Equal("Lviv weekend", page.Find("h1").TextContent.Trim());
         Assert.Empty(page.FindAll("[role=alert]"));
     }
 
     [Fact]
-    public void TripDetails_Waiting_ShowsProgressThenTheTrip()
+    public async Task TripDetails_Waiting_ShowsProgressThenTheTrip()
     {
         var answer = new TaskCompletionSource<ApiResult<TripDto>>();
         _api.SingleTripAnswers.Enqueue(answer.Task);
         var page = Render(Lviv.Id);
         Assert.Single(page.FindAll("[aria-label='Loading the trip']"));
 
-        answer.SetResult(Success(Lviv));
+        await Answer(page, answer, Success(Lviv));
 
-        page.WaitForAssertion(() => Assert.Equal("Lviv weekend", page.Find("h1").TextContent.Trim()));
+        Assert.Equal("Lviv weekend", page.Find("h1").TextContent.Trim());
         Assert.Empty(page.FindAll("[aria-label='Loading the trip']"));
     }
 
     [Fact]
-    public void TripDetails_AnotherId_LoadsThatTripAndIgnoresTheLateAnswer()
+    public async Task TripDetails_AnotherId_LoadsThatTripAndIgnoresTheLateAnswer()
     {
         var late = new TaskCompletionSource<ApiResult<TripDto>>();
         var odesa = Lviv with { Id = Guid.NewGuid(), Title = "Odesa" };
@@ -153,9 +158,9 @@ public sealed class TripDetailsPageTests : IAsyncLifetime
         var page = Render(Lviv.Id);
 
         page.Render(parameters => parameters.Add(p => p.Id, odesa.Id));
-        late.SetResult(Success(Lviv));
+        await Answer(page, late, Success(Lviv));
 
-        page.WaitForAssertion(() => Assert.Equal("Odesa", page.Find("h1").TextContent.Trim()));
+        Assert.Equal("Odesa", page.Find("h1").TextContent.Trim());
         Assert.Equal([Lviv.Id, odesa.Id], _api.SingleTripRequests);
         Assert.True(_api.SingleTripTokens[0].IsCancellationRequested);
     }
@@ -181,6 +186,225 @@ public sealed class TripDetailsPageTests : IAsyncLifetime
 
         Assert.True(Assert.Single(_api.SingleTripTokens).IsCancellationRequested);
     }
+
+    [Fact]
+    public void TripDetails_RecordedRoute_ShowsBothDurationsAndTheDistanceWithLabels()
+    {
+        _api.AnswerTrip(Success(Lviv));
+        _api.SummaryResult = Summary(new TrackSummaryDto(12.347, 345, Morning, Morning.AddHours(5), 12_000));
+        _api.RouteResult = Route(TestTrips.Point(49.84, 24.03), TestTrips.Point(49.85, 24.04));
+
+        var page = Render(Lviv.Id);
+
+        Assert.Equal("9 days", Fact(page, "Planned duration"));
+        Assert.Equal("3 h 20 min", Fact(page, "Recorded time on the move"));
+        Assert.Equal("12.35 km", Fact(page, "Distance"));
+        Assert.Equal("345", Fact(page, "Route points"));
+        Assert.DoesNotContain("No route recorded", page.Markup, StringComparison.Ordinal);
+        Assert.Equal([Lviv.Id, Lviv.Id, Lviv.Id], _api.TripPartRequests);
+    }
+
+    [Fact]
+    public void TripDetails_RouteAndMarkers_AreGivenToTheMap()
+    {
+        _api.AnswerTrip(Success(Lviv));
+        _api.RouteResult = Route(TestTrips.Point(49.84, 24.03), TestTrips.Point(49.85, 24.04));
+        _api.MarkersResult = Markers(
+            TestTrips.Marker("Hostel", MarkerCategory.Lodging, new DateOnly(2026, 7, 2)),
+            TestTrips.Marker("Castle hill", MarkerCategory.Landmark, null));
+
+        Render(Lviv.Id);
+
+        var map = Assert.Single(_maps.Maps);
+        Assert.Equal([new MapPoint(49.84, 24.03), new MapPoint(49.85, 24.04)], map.Route);
+        Assert.Equal(
+            [
+                new MapMarker(49.8425, 24.0322, "Hostel", "Lodging · 2026-07-02"),
+                new MapMarker(49.8425, 24.0322, "Castle hill", "Landmark · no visit date"),
+            ],
+            map.Markers);
+    }
+
+    [Fact]
+    public void TripDetails_NothingRecorded_SaysSoAndDrawsNoMap()
+    {
+        _api.AnswerTrip(Success(Lviv));
+
+        var page = Render(Lviv.Id);
+
+        Assert.Contains("No route recorded", page.Markup, StringComparison.Ordinal);
+        Assert.Equal(["1 Jul 2026 – 9 Jul 2026", "9 days", "By link"], Facts(page));
+        Assert.Empty(_maps.Maps);
+        Assert.Empty(page.FindAll("[aria-label='Loading the map']"));
+    }
+
+    [Fact]
+    public void TripDetails_MarkersWithoutRoute_AreStillOnAMap()
+    {
+        _api.AnswerTrip(Success(Lviv));
+        _api.MarkersResult = Markers(TestTrips.Marker("Hostel", MarkerCategory.Lodging, null));
+
+        var page = Render(Lviv.Id);
+
+        Assert.Contains("No route recorded", page.Markup, StringComparison.Ordinal);
+        var map = Assert.Single(_maps.Maps);
+        Assert.Empty(map.Route);
+        Assert.Single(map.Markers);
+    }
+
+    [Fact]
+    public void TripDetails_PointsWithoutRecordedTime_ShowsNoRecordedDuration()
+    {
+        _api.AnswerTrip(Success(Lviv));
+        _api.SummaryResult = Summary(new TrackSummaryDto(0, 1, null, null, 0));
+        _api.RouteResult = Route(TestTrips.Point(49.84, 24.03));
+
+        var page = Render(Lviv.Id);
+
+        Assert.Equal("0.00 km", Fact(page, "Distance"));
+        Assert.DoesNotContain("Recorded time", page.Markup, StringComparison.Ordinal);
+        Assert.Single(_maps.Maps);
+    }
+
+    [Fact]
+    public void TripDetails_SummaryFails_StillShowsTheTripAndTheRoute()
+    {
+        _api.AnswerTrip(Success(Lviv));
+        _api.SummaryResult = ApiResult<TrackSummaryDto>.Failure([Broken]);
+        _api.RouteResult = Route(TestTrips.Point(49.84, 24.03), TestTrips.Point(49.85, 24.04));
+
+        var page = Render(Lviv.Id);
+
+        Assert.Contains("The distance and recorded time could not be loaded.", page.Markup, StringComparison.Ordinal);
+        Assert.Equal("9 days", Fact(page, "Planned duration"));
+        Assert.Equal(2, Assert.Single(_maps.Maps).Route.Count);
+        AssertNoTechnicalText(page);
+    }
+
+    [Fact]
+    public void TripDetails_RouteFails_StillShowsTheDistanceAndTheMarkers()
+    {
+        _api.AnswerTrip(Success(Lviv));
+        _api.SummaryResult = Summary(new TrackSummaryDto(3.5, 40, Morning, Morning.AddHours(1), 1800));
+        _api.RouteResult = ApiResult<IReadOnlyList<TrackPointDto>>.Failure([Broken]);
+        _api.MarkersResult = Markers(TestTrips.Marker("Hostel", MarkerCategory.Lodging, null));
+
+        var page = Render(Lviv.Id);
+
+        Assert.Contains("The route could not be loaded.", page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("No route recorded", page.Markup, StringComparison.Ordinal);
+        Assert.Equal("3.50 km", Fact(page, "Distance"));
+        Assert.Single(Assert.Single(_maps.Maps).Markers);
+        AssertNoTechnicalText(page);
+    }
+
+    [Fact]
+    public void TripDetails_MarkersFail_StillShowsTheRoute()
+    {
+        _api.AnswerTrip(Success(Lviv));
+        _api.RouteResult = Route(TestTrips.Point(49.84, 24.03), TestTrips.Point(49.85, 24.04));
+        _api.MarkersResult = ApiResult<IReadOnlyList<MarkerDto>>.Failure([Broken]);
+
+        var page = Render(Lviv.Id);
+
+        Assert.Contains("The markers could not be loaded.", page.Markup, StringComparison.Ordinal);
+        Assert.Equal(2, Assert.Single(_maps.Maps).Route.Count);
+        AssertNoTechnicalText(page);
+    }
+
+    [Fact]
+    public void TripDetails_EveryPartFails_StillShowsTheTrip()
+    {
+        _api.AnswerTrip(Success(Lviv));
+        _api.SummaryResult = ApiResult<TrackSummaryDto>.Failure([Broken]);
+        _api.RouteResult = ApiResult<IReadOnlyList<TrackPointDto>>.Failure([Broken]);
+        _api.MarkersResult = ApiResult<IReadOnlyList<MarkerDto>>.Failure([Broken]);
+
+        var page = Render(Lviv.Id);
+
+        Assert.Equal("Lviv weekend", page.Find("h1").TextContent.Trim());
+        Assert.Equal("Old town and coffee.", page.Find(".trip-description").TextContent);
+        Assert.Contains("The route could not be loaded.", page.Markup, StringComparison.Ordinal);
+        Assert.Contains("The markers could not be loaded.", page.Markup, StringComparison.Ordinal);
+        Assert.Empty(_maps.Maps);
+        AssertNoTechnicalText(page);
+    }
+
+    [Fact]
+    public async Task TripDetails_SlowRoute_DoesNotHoldBackTheTripOrTheDistance()
+    {
+        var route = new TaskCompletionSource<ApiResult<IReadOnlyList<TrackPointDto>>>();
+        _api.AnswerTrip(Success(Lviv));
+        _api.SummaryResult = Summary(new TrackSummaryDto(3.5, 40, Morning, Morning.AddHours(1), 1800));
+        _api.RouteAnswer = route.Task;
+
+        var page = Render(Lviv.Id);
+
+        Assert.Equal("Lviv weekend", page.Find("h1").TextContent.Trim());
+        Assert.Equal("3.50 km", Fact(page, "Distance"));
+        Assert.Single(page.FindAll("[aria-label='Loading the map']"));
+        Assert.Empty(_maps.Maps);
+
+        await Answer(page, route, Route(TestTrips.Point(49.84, 24.03), TestTrips.Point(49.85, 24.04)));
+
+        Assert.Single(_maps.Maps);
+        Assert.Empty(page.FindAll("[aria-label='Loading the map']"));
+    }
+
+    [Fact]
+    public async Task TripDetails_Left_DisposesTheMap()
+    {
+        _api.AnswerTrip(Success(Lviv));
+        _api.RouteResult = Route(TestTrips.Point(49.84, 24.03), TestTrips.Point(49.85, 24.04));
+        Render(Lviv.Id);
+
+        await _context.DisposeComponentsAsync();
+
+        Assert.Equal(1, Assert.Single(_maps.Maps).Disposals);
+    }
+
+    [Fact]
+    public void TripDetails_AnotherTrip_ReplacesTheMap()
+    {
+        var odesa = Lviv with { Id = Guid.NewGuid(), Title = "Odesa" };
+        _api.AnswerTrip(Success(Lviv));
+        _api.AnswerTrip(Success(odesa));
+        _api.RouteResult = Route(TestTrips.Point(49.84, 24.03), TestTrips.Point(49.85, 24.04));
+        var page = Render(Lviv.Id);
+
+        page.Render(parameters => parameters.Add(p => p.Id, odesa.Id));
+
+        Assert.Equal(2, _maps.Maps.Count);
+        Assert.Equal([1, 0], _maps.Maps.Select(m => m.Disposals));
+    }
+
+    private static readonly DateTimeOffset Morning = new(2026, 7, 1, 9, 0, 0, TimeSpan.Zero);
+
+    private static readonly ApiError Broken = new("db.broken", "NpgsqlException: 42P01", ErrorType.INTERNAL);
+
+    private static void AssertNoTechnicalText(IRenderedComponent<TripDetails> page)
+    {
+        Assert.DoesNotContain("Npgsql", page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("db.broken", page.Markup, StringComparison.Ordinal);
+    }
+
+    private static string Fact(IRenderedComponent<TripDetails> page, string label) =>
+        page.FindAll(".trip-facts > div")
+            .Single(fact => fact.QuerySelector("dt")!.TextContent.Trim() == label)
+            .QuerySelector("dd")!.TextContent.Trim();
+
+    private static ApiResult<TrackSummaryDto> Summary(TrackSummaryDto summary) =>
+        ApiResult<TrackSummaryDto>.Success(summary);
+
+    private static ApiResult<IReadOnlyList<TrackPointDto>> Route(params TrackPointDto[] points) =>
+        ApiResult<IReadOnlyList<TrackPointDto>>.Success(points);
+
+    private static ApiResult<IReadOnlyList<MarkerDto>> Markers(params MarkerDto[] markers) =>
+        ApiResult<IReadOnlyList<MarkerDto>>.Success(markers);
+
+    // Completed on the renderer's dispatcher, the page goes on before this returns: nothing to wait for with a timeout.
+    private static Task Answer<T>(IRenderedComponent<TripDetails> page, TaskCompletionSource<T> pending, T answer) =>
+        page.InvokeAsync(() => pending.SetResult(answer));
 
     private IRenderedComponent<TripDetails> Render(Guid id) =>
         _context.Render<TripDetails>(parameters => parameters.Add(p => p.Id, id));

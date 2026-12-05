@@ -26,6 +26,9 @@ internal sealed class FakeApiClient : IApiClient
     public ApiResult<IReadOnlyList<TrackPointDto>> RouteResult { get; set; } =
         ApiResult<IReadOnlyList<TrackPointDto>>.Success([]);
 
+    /// <summary>When set, the route is answered by this task instead of <see cref="RouteResult"/>.</summary>
+    public Task<ApiResult<IReadOnlyList<TrackPointDto>>>? RouteAnswer { get; set; }
+
     public ApiResult<TrackSummaryDto> SummaryResult { get; set; } =
         ApiResult<TrackSummaryDto>.Success(new TrackSummaryDto(0, 0, null, null, 0));
 
@@ -77,7 +80,7 @@ internal sealed class FakeApiClient : IApiClient
         CancellationToken ct = default)
     {
         TripPartRequests.Add(tripId);
-        return Task.FromResult(RouteResult);
+        return RouteAnswer ?? Task.FromResult(RouteResult);
     }
 
     public Task<ApiResult<TrackSummaryDto>> GetTrackSummaryAsync(Guid tripId, CancellationToken ct = default)

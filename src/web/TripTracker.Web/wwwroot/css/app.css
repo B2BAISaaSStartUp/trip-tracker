@@ -48,6 +48,16 @@ h1:focus {
   font-size: 1.125rem;
 }
 
+/* The map is as wide as the page. Its own stacking context keeps the high z-indexes of Leaflet below the app bar and
+   the drawer. */
+.trip-map {
+  width: 100%;
+  height: clamp(280px, 60vh, 560px);
+  position: relative;
+  isolation: isolate;
+  border-radius: 4px;
+}
+
 /* Keeps the line breaks the author typed. */
 .trip-description {
   white-space: pre-wrap;
