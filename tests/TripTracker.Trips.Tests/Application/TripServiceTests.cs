@@ -189,6 +189,22 @@ public class TripServiceTests
     }
 
     [Fact]
+    public async Task Delete_OfAnAlreadyDeletedTrip_ReturnsNotFound()
+    {
+        var trip = _bed.SeedTrip(TripsTestBed.Owner);
+        var hook = new RecordingHook();
+        _bed.Hooks.Add(hook);
+        _bed.User.SignInAs(TripsTestBed.Owner);
+        Assert.True((await _bed.Service.DeleteAsync(trip.Id, CancellationToken.None)).IsSuccess);
+
+        var again = await _bed.Service.DeleteAsync(trip.Id, CancellationToken.None);
+
+        Assert.True(again.IsFailure);
+        Assert.Equal((ErrorType.NOT_FOUND, "trip.not.found"), (again.Error.Type, again.Error.Code));
+        Assert.Equal([trip.Id], hook.Calls);
+    }
+
+    [Fact]
     public async Task Delete_WhenAHookFails_KeepsTheTrip()
     {
         var trip = _bed.SeedTrip(TripsTestBed.Owner);

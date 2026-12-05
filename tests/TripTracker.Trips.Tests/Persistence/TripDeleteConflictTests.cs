@@ -80,6 +80,52 @@ public class TripDeleteConflictTests
         Assert.Equal(0, await StoredTrips());
     }
 
+    // The route, markers and photos are removed by the hooks, each with its own context. When two requests remove
+    // the same rows, the slower one gets a concurrency exception from the hook, before it reaches the trip itself.
+    [Fact]
+    public async Task Delete_WhenAHookLosesTheRaceForItsRows_ReturnsNotFound()
+    {
+        var id = await SeedOwnTrip();
+        var otherTrip = await SeedOwnTrip("Other");
+        await using var db = new TripsDbContext(_options);
+        var loseTheRace = new HookThatRuns(async () =>
+        {
+            // A real concurrency exception of the provider: the row is deleted twice.
+            await using var stale = new TripsDbContext(_options);
+            var row = await stale.Trips.SingleAsync(t => t.Id == otherTrip);
+            await using (var winner = new TripsDbContext(_options))
+            {
+                winner.Remove(await winner.Trips.SingleAsync(t => t.Id == otherTrip));
+                await winner.SaveChangesAsync();
+            }
+
+            stale.Remove(row);
+            await stale.SaveChangesAsync();
+        });
+        var later = new HookThatRuns(() => throw new InvalidOperationException("Must not run."));
+
+        var result = await Delete(new TripRepository(db), id, loseTheRace, later);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal((ErrorType.NOT_FOUND, "trip.not.found"), (result.Error.Type, result.Error.Code));
+
+        // The trip itself is left to the request that won.
+        Assert.Equal(1, await StoredTrips());
+    }
+
+    // Only a lost race is an expected outcome; any other failure of a hook is a bug and must not be hidden.
+    [Fact]
+    public async Task Delete_WhenAHookThrowsSomethingElse_PassesTheExceptionOn()
+    {
+        var id = await SeedOwnTrip();
+        await using var db = new TripsDbContext(_options);
+        var broken = new HookThatRuns(() => throw new DbUpdateException("Broken."));
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => Delete(new TripRepository(db), id, broken));
+
+        Assert.Equal(1, await StoredTrips());
+    }
+
     [Fact]
     public async Task Delete_OfAnExistingTrip_RemovesOnlyThatTrip()
     {
