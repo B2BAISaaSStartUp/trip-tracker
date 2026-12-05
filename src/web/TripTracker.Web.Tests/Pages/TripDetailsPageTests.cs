@@ -226,6 +226,59 @@ public sealed class TripDetailsPageTests : IAsyncLifetime
     }
 
     [Fact]
+    public void TripDetails_Markers_AreListedUnderTheMapWithCategoryAndVisitDate()
+    {
+        _api.AnswerTrip(Success(Lviv));
+        _api.MarkersResult = Markers(
+            TestTrips.Marker("Hostel", MarkerCategory.Lodging, new DateOnly(2026, 7, 2)),
+            TestTrips.Marker("Coffee house", MarkerCategory.Food, new DateOnly(2026, 7, 3)),
+            TestTrips.Marker("Castle hill", MarkerCategory.Landmark, null),
+            TestTrips.Marker("Park", MarkerCategory.Nature, null),
+            TestTrips.Marker("Meeting point", MarkerCategory.Other, null));
+
+        var page = Render(Lviv.Id);
+
+        Assert.Equal(
+            [
+                "Hostel|Lodging|2026-07-02",
+                "Coffee house|Food|2026-07-03",
+                "Castle hill|Landmark|no visit date",
+                "Park|Nature|no visit date",
+                "Meeting point|Other|no visit date",
+            ],
+            MarkerRows(page));
+        Assert.True(
+            page.Markup.IndexOf("trip-map", StringComparison.Ordinal)
+                < page.Markup.IndexOf("markers-table", StringComparison.Ordinal));
+        Assert.DoesNotContain("No markers yet", page.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TripDetails_NoMarkers_SaysSo()
+    {
+        _api.AnswerTrip(Success(Lviv));
+        _api.RouteResult = Route(TestTrips.Point(49.84, 24.03), TestTrips.Point(49.85, 24.04));
+
+        var page = Render(Lviv.Id);
+
+        Assert.Contains("No markers yet", page.Markup, StringComparison.Ordinal);
+        Assert.Empty(page.FindAll(".markers-table"));
+    }
+
+    [Fact]
+    public void TripDetails_UserTextWithTags_IsShownAsText()
+    {
+        _api.AnswerTrip(Success(Lviv with { Title = "<b>bold</b>", Description = "<i>slanted</i>" }));
+        _api.MarkersResult = Markers(TestTrips.Marker("<u>under</u>", MarkerCategory.Other, null));
+
+        var page = Render(Lviv.Id);
+
+        Assert.Empty(page.FindAll("b, i, u"));
+        Assert.Equal("<b>bold</b>", page.Find("h1").TextContent.Trim());
+        Assert.Equal("<u>under</u>|Other|no visit date", Assert.Single(MarkerRows(page)));
+    }
+
+    [Fact]
     public void TripDetails_NothingRecorded_SaysSoAndDrawsNoMap()
     {
         _api.AnswerTrip(Success(Lviv));
@@ -308,6 +361,8 @@ public sealed class TripDetailsPageTests : IAsyncLifetime
         var page = Render(Lviv.Id);
 
         Assert.Contains("The markers could not be loaded.", page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("No markers yet", page.Markup, StringComparison.Ordinal);
+        Assert.Empty(page.FindAll(".markers-table"));
         Assert.Equal(2, Assert.Single(_maps.Maps).Route.Count);
         AssertNoTechnicalText(page);
     }
@@ -337,11 +392,13 @@ public sealed class TripDetailsPageTests : IAsyncLifetime
         _api.AnswerTrip(Success(Lviv));
         _api.SummaryResult = Summary(new TrackSummaryDto(3.5, 40, Morning, Morning.AddHours(1), 1800));
         _api.RouteAnswer = route.Task;
+        _api.MarkersResult = Markers(TestTrips.Marker("Hostel", MarkerCategory.Lodging, null));
 
         var page = Render(Lviv.Id);
 
         Assert.Equal("Lviv weekend", page.Find("h1").TextContent.Trim());
         Assert.Equal("3.50 km", Fact(page, "Distance"));
+        Assert.Single(MarkerRows(page));
         Assert.Single(page.FindAll("[aria-label='Loading the map']"));
         Assert.Empty(_maps.Maps);
 
@@ -387,6 +444,11 @@ public sealed class TripDetailsPageTests : IAsyncLifetime
         Assert.DoesNotContain("Npgsql", page.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("db.broken", page.Markup, StringComparison.Ordinal);
     }
+
+    private static string[] MarkerRows(IRenderedComponent<TripDetails> page) =>
+        page.FindAll(".markers-table tbody tr")
+            .Select(row => string.Join('|', row.QuerySelectorAll("td").Select(cell => cell.TextContent.Trim())))
+            .ToArray();
 
     private static string Fact(IRenderedComponent<TripDetails> page, string label) =>
         page.FindAll(".trip-facts > div")

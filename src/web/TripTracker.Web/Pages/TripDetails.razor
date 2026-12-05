@@ -90,11 +90,6 @@ else
         }
     }
 
-    @if (_markers is { IsSuccess: false })
-    {
-        <MudText Class="mb-2">The markers could not be loaded.</MudText>
-    }
-
     @if (_mapData is null)
     {
         <MudProgressCircular Indeterminate="true" aria-label="Loading the map" />
@@ -102,6 +97,37 @@ else
     else if (_mapData.Route.Count > 0 || _mapData.Markers.Count > 0)
     {
         <TripMap @key="_mapData" Route="_mapData.Route" Markers="_mapData.Markers" />
+    }
+
+    @* The list says what the map shows, also to those who cannot use the map. *@
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mt-6" GutterBottom="true">Markers</MudText>
+
+    @if (_markers is null)
+    {
+        <MudProgressCircular Indeterminate="true" aria-label="Loading the markers" />
+    }
+    else if (!_markers.IsSuccess)
+    {
+        <MudText>The markers could not be loaded.</MudText>
+    }
+    else if (_markers.Value.Count == 0)
+    {
+        <MudText>No markers yet</MudText>
+    }
+    else
+    {
+        <MudTable Items="_markers.Value" Breakpoint="Breakpoint.Sm" Class="trips-table markers-table">
+            <HeaderContent>
+                <MudTh>Name</MudTh>
+                <MudTh>Category</MudTh>
+                <MudTh>Visit date</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Name"><span class="trip-title">@context.Title</span></MudTd>
+                <MudTd DataLabel="Category">@context.Category</MudTd>
+                <MudTd DataLabel="Visit date">@DisplayText.VisitDate(context.VisitDate)</MudTd>
+            </RowTemplate>
+        </MudTable>
     }
 }
 
