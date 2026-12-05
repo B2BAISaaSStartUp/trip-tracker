@@ -11,6 +11,18 @@ abstract interface class ApiClient {
   /// Trips of the signed-in user, newest first.
   Future<List<Trip>> getMyTrips();
 
+  /// Creates a private trip of the signed-in user and returns it as the server stored it (Trips module).
+  Future<Trip> createTrip(TripDraft draft);
+
+  /// Replaces the title, dates and description of a trip and returns the stored result.
+  Future<Trip> updateTrip(String tripId, TripDraft draft);
+
+  /// Removes a trip together with its route, markers and photos.
+  Future<void> deleteTrip(String tripId);
+
+  /// Changes who may see a trip and returns it. The share token stays the same.
+  Future<Trip> changeTripAccess(String tripId, TripAccessLevel level);
+
   /// The recorded route of a trip, oldest point first (Tracking module). With [simplified], the route as simplified
   /// at the last [finishRecording] (within 50 m of every point), for drawing on the map.
   Future<List<RoutePoint>> getRoute(String tripId, {bool simplified = false});

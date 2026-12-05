@@ -32,6 +32,18 @@ class _FlakyApiClient implements ApiClient {
   }
 
   @override
+  Future<Trip> createTrip(TripDraft draft) => throw UnimplementedError();
+
+  @override
+  Future<Trip> updateTrip(String tripId, TripDraft draft) => throw UnimplementedError();
+
+  @override
+  Future<void> deleteTrip(String tripId) => throw UnimplementedError();
+
+  @override
+  Future<Trip> changeTripAccess(String tripId, TripAccessLevel level) => throw UnimplementedError();
+
+  @override
   Future<List<RoutePoint>> getRoute(String tripId, {bool simplified = false}) async => const [];
 
   @override
