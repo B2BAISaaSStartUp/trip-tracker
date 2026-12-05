@@ -18,5 +18,11 @@ internal sealed class FakeAuthSession : IAuthSession
         return Task.FromResult(AcceptsTokens);
     }
 
-    public Task SignOutAsync() => Task.CompletedTask;
+    public int SignOuts { get; private set; }
+
+    public Task SignOutAsync()
+    {
+        SignOuts++;
+        return Task.CompletedTask;
+    }
 }

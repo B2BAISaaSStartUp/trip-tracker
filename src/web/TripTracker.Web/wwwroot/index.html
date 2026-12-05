@@ -4,6 +4,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- The address of a shared trip holds its share token: other sites (the Leaflet CDN, the tile servers) are told
+       only the origin. Not "no-referrer": the OpenStreetMap tile servers refuse requests without a Referer. -->
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>TripTracker</title>
   <base href="/" />
   <link rel="icon" href="data:," />

@@ -26,7 +26,7 @@
 | Область | Потрібні | Виконано | Частково | Не розпочато | Не потрібні (—) |
 | --- | --- | --- | --- | --- | --- |
 | Сервер | 21 | 16 | 2 | 3 | 1 |
-| Веб-клієнт | 12 | 3 | 3 | 6 | 10 |
+| Веб-клієнт | 12 | 3 | 4 | 5 | 10 |
 | Мобільний застосунок | 21 | 5 | 3 | 13 | 1 |
 | **Загалом** | 22 | 5 | 14 | 3 | 0 |
 
@@ -56,8 +56,8 @@
 | FR-16 | Фото до позначки | виконано | — | не розпочато | частково | Позначка має бути в тій самій подорожі |
 | FR-17 | Автоматичне розміщення фото | частково | — | не розпочато | частково | Координати читаються з EXIF JPEG і PNG; пропозиції позначки немає |
 | FR-18 | Галерея подорожі | виконано | не розпочато | не розпочато | частково | Координати фото бачить лише автор; інші мають прив'язку до позначки |
-| FR-19 | Рівні доступу | виконано | — | виконано | виконано | У застосунку зміна рівня й «Copy link» для By link; скопійоване посилання відкриється лише після TT-37 (веб-сторінки `/shared/{token}` ще немає). Зі справжнім сервером і на пристрої не перевірено |
-| FR-20 | Перегляд за посиланням | виконано | не розпочато | не розпочато | частково | Фото HEIC гість не отримує: оригінал лише для автора, мініатюри немає |
+| FR-19 | Рівні доступу | виконано | — | виконано | виконано | У застосунку зміна рівня й «Copy link» для By link; скопійоване посилання веде на сторінку гостя у вебі (`/shared/{token}`), збіг перевірено лише за кодом. Зі справжнім сервером і на пристрої не перевірено |
+| FR-20 | Перегляд за посиланням | виконано | частково | не розпочато | частково | Веб: сторінка гостя `/shared/{token}` без входу показує дані подорожі, довжину й тривалість, маршрут і позначки на карті та список позначок; фото не показує. Доступ без входу в браузері та сторінку із запущеним сервером не перевірено. Сервер: фото HEIC гість не отримує — оригінал лише для автора, мініатюри немає |
 | FR-21 | Адмін-панель | виконано | не розпочато | — | частково | Скарг немає; доступно лише через API |
 | FR-22 | Веб-доступ | виконано | частково | частково | частково | Веб показує список подорожей і сторінку подорожі (дані, довжина й тривалість, маршрут і позначки на карті, список позначок); фото не показує. Карту веб-клієнта в браузері не перевірено. У застосунку без входу синхронізувати дані користувача не можна |
 
@@ -88,7 +88,7 @@
 | FR-17 | Photos | `POST /api/trips/{tripId}/photos` | `PhotoUploadTests`, `ImageSharpProcessorTests` |
 | FR-18 | Photos | `GET /api/trips/{tripId}/photos`, `GET …/photos/{photoId}/file`, `GET …/photos/{photoId}/thumbnail` | `PhotoReadTests`, `ImageSharpProcessorTests` |
 | FR-19 | Trips | `PUT /api/trips/{id}/access-level` | `TripServiceTests`, `TripAccessTests`, `TripTests` |
-| FR-20 | Trips, Tracking, Markers, Photos | `GET /api/trips/shared/{shareToken}`, `GET /api/trips/{tripId}/track`, `GET /api/trips/{tripId}/markers`, `GET /api/trips/{tripId}/photos` та файли фото | `TripAccessTests`, `TripServiceTests`, `TrackingServiceTests`, `MarkerServiceTests`, `PhotoReadTests` |
+| FR-20 | Trips, Tracking, Markers, Photos | `GET /api/trips/shared/{shareToken}`, `GET /api/trips/{tripId}/track`, `GET /api/trips/{tripId}/track/summary`, `GET /api/trips/{tripId}/markers`, `GET /api/trips/{tripId}/photos` та файли фото | `TripAccessTests`, `TripServiceTests`, `TrackingServiceTests`, `MarkerServiceTests`, `PhotoReadTests`, `SharedTripPageTests`, `SharedTripRoutingTests`, `ApiClientSharedTripTests`, `ReferrerPolicyTests` |
 | FR-21 | Administration, Identity, Trips, Photos | `GET /api/admin/users`; `PUT`, `DELETE /api/admin/users/{userId}/block`; `GET /api/admin/trips`; `PUT`, `DELETE /api/admin/trips/{tripId}/hidden`; `GET /api/admin/statistics` | `AdminUserTests`, `AdminTripTests`, `AdminStatisticsTests`, `AdminControllerTests`, `UserDirectoryTests`, `UserManagementTests`, `BlockReliabilityTests`, `TripModerationTests`, `TripModerationQueryTests`, `TripModerationConflictTests`, `PhotoStorageUsageTests`, `PhotosStorageStatisticsSourceTests` |
 | FR-22 | Identity, Trips, Tracking, Markers, Photos | вхід і ендпоінти читання з FR-08, FR-18 та FR-20 | `LoginPageTests`, `TripsPageTests`, `ApiClientTests`, `BearerTokenHandlerTests`, `JwtAuthenticationStateProviderTests`, `JwtReaderTests`, `TripDetailsPageTests`, `ApiClientTripDetailsTests` |
 
