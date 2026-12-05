@@ -35,7 +35,10 @@ public class ModuleBoundaryTests
             typeof(TripsModule),
         };
 
-        var exported = TripsAssembly.GetExportedTypes().ToHashSet();
+        // Migration classes are public because `dotnet ef` scaffolds them that way; they are not part of the contract.
+        var exported = TripsAssembly.GetExportedTypes()
+            .Where(t => t.Namespace?.EndsWith(".Migrations", StringComparison.Ordinal) != true)
+            .ToHashSet();
 
         Assert.True(
             exported.SetEquals(expected),

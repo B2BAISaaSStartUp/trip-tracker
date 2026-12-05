@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using TripTracker.Api.Hosting;
 using TripTracker.SharedKernel.TripTracker.Core;
+using TripTracker.Trips;
 
 namespace TripTracker.Api.Tests.Hosting;
 
@@ -47,6 +48,28 @@ public class DatabaseMigrationServiceTests
         await Start(provider);
 
         Assert.Empty(log);
+    }
+
+    // The real Trips migrator behind a host name that never resolves: migrating would fail the start.
+    [Fact]
+    public async Task Start_WithTheTripsModuleAndMigrateOnStartupOff_TouchesNoDatabase()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [$"ConnectionStrings:{TripsModule.ConnectionStringName}"] = "Host=database.invalid;Database=offline",
+                [$"{DatabaseOptions.SectionName}:MigrateOnStartup"] = "false",
+            })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDatabaseMigration(configuration);
+        services.AddTripsModule(configuration);
+        using var provider = services.BuildServiceProvider(validateScopes: true);
+
+        var error = await Record.ExceptionAsync(() => Start(provider));
+
+        Assert.Null(error);
     }
 
     [Fact]
