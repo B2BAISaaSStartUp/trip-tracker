@@ -75,6 +75,58 @@ public class TripTests
         Assert.Equal("value.too.long", result.Error.Code);
     }
 
+    [Theory]
+    [InlineData("\0")]
+    [InlineData("Al\0ps")]
+    [InlineData("Alps\0")]
+    public void Create_WithNulInTitle_IsRejected(string title)
+    {
+        var result = Trip.Create(Owner, title, null, Start, Start, Now);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal((ErrorType.VALIDATION, "value.is.invalid"), (result.Error.Type, result.Error.Code));
+        Assert.Contains("Title", result.Error.Message);
+    }
+
+    [Theory]
+    [InlineData("\0")]
+    [InlineData("Hik\0ing")]
+    [InlineData("  \0  ")]
+    public void Create_WithNulInDescription_IsRejected(string description)
+    {
+        var result = Trip.Create(Owner, "Alps", description, Start, Start, Now);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal((ErrorType.VALIDATION, "value.is.invalid"), (result.Error.Type, result.Error.Code));
+        Assert.Contains("Description", result.Error.Message);
+    }
+
+    [Fact]
+    public void Create_WithMultilineAndNonLatinText_IsAccepted()
+    {
+        var result = Trip.Create(Owner, "Карпати 2026 🏔", "Day 1:\n\tHoverla 0", Start, Start, Now);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Карпати 2026 🏔", result.Value.Title.Value);
+        Assert.Equal("Day 1:\n\tHoverla 0", result.Value.Description);
+    }
+
+    [Theory]
+    [InlineData("Re\0named", null)]
+    [InlineData("Renamed", "Hik\0ing")]
+    public void Update_WithNulInText_LeavesTripUnchanged(string title, string? description)
+    {
+        var trip = Trip.Create(Owner, "Alps", "Hiking", Start, Start, Now).Value;
+
+        var result = trip.Update(title, description, Start, Start, Now.AddDays(1));
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("value.is.invalid", result.Error.Code);
+        Assert.Equal("Alps", trip.Title.Value);
+        Assert.Equal("Hiking", trip.Description);
+        Assert.Equal(Now, trip.UpdatedAt);
+    }
+
     [Fact]
     public void Create_WithEmptyOwner_IsRejected()
     {
