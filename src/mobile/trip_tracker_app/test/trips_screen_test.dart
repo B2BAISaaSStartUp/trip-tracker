@@ -32,6 +32,18 @@ class _FlakyApiClient implements ApiClient {
   }
 
   @override
+  Future<Trip> createTrip(TripDraft draft) => throw UnimplementedError();
+
+  @override
+  Future<Trip> updateTrip(String tripId, TripDraft draft) => throw UnimplementedError();
+
+  @override
+  Future<void> deleteTrip(String tripId) => throw UnimplementedError();
+
+  @override
+  Future<Trip> changeTripAccess(String tripId, TripAccessLevel level) => throw UnimplementedError();
+
+  @override
   Future<List<RoutePoint>> getRoute(String tripId, {bool simplified = false}) async => const [];
 
   @override
@@ -58,10 +70,11 @@ class _FlakyApiClient implements ApiClient {
       throw UnimplementedError();
 }
 
-Widget _host(ApiClient api, {void Function(Trip, int)? onTripSelected, bool isDemo = false}) => MaterialApp(
+Widget _host(ApiClient api, {void Function(Trip, int)? onTripSelected, bool isDemo = false, int revision = 0}) =>
+    MaterialApp(
       theme: AppTheme.dark(),
       home: Scaffold(
-        body: TripsScreen(api: api, isDemo: isDemo, onTripSelected: onTripSelected ?? (_, _) {}),
+        body: TripsScreen(api: api, isDemo: isDemo, revision: revision, onTripSelected: onTripSelected ?? (_, _) {}),
       ),
     );
 
@@ -104,6 +117,62 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.calls, 2);
+    expect(find.text('Carpathians hike'), findsOneWidget);
+  });
+
+  testWidgets('a trip created from the list appears in it', (tester) async {
+    tester.view.physicalSize = const Size(900, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = FakeApiClient(delay: Duration.zero);
+    await tester.pumpWidget(_host(api));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('New trip'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('trip-title')), 'Autumn in Kyiv');
+    // The real date picker: "OK" takes the day it opens on, today.
+    for (final button in ['trip-start', 'trip-end']) {
+      await tester.tap(find.byKey(ValueKey(button)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Autumn in Kyiv'), findsOneWidget);
+    expect(api.trips, hasLength(4));
+  });
+
+  testWidgets('cancelling the form of a new trip creates nothing', (tester) async {
+    tester.view.physicalSize = const Size(900, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = FakeApiClient(delay: Duration.zero);
+    await tester.pumpWidget(_host(api));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('New trip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('trip-title')), findsNothing);
+    expect(api.trips, hasLength(3));
+  });
+
+  testWidgets('the list is loaded again when its revision changes', (tester) async {
+    final api = FakeApiClient(delay: Duration.zero);
+    await tester.pumpWidget(_host(api));
+    await tester.pumpAndSettle();
+
+    // As if the trip had been deleted on its own screen.
+    api.trips.removeWhere((t) => t.id == FakeApiClient.lvivId);
+    await tester.pumpWidget(_host(api, revision: 1));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lviv weekend'), findsNothing);
     expect(find.text('Carpathians hike'), findsOneWidget);
   });
 

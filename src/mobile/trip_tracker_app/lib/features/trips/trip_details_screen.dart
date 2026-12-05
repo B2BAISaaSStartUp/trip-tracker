@@ -1,13 +1,16 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/api/api_exception.dart';
 import '../../core/api/route_point.dart';
 import '../../core/api/route_summary.dart';
 import '../../core/api/trip.dart';
 import '../../core/api/trip_marker.dart';
+import '../../core/config/app_config.dart';
 import '../../core/tracking/track_point_buffer.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/glass.dart';
@@ -15,8 +18,33 @@ import '../../theme/night_backdrop.dart';
 import '../common/coming_soon_tile.dart';
 import '../common/marker_style.dart';
 import '../common/trip_map_layers.dart';
+import 'trip_form_sheet.dart';
 
-/// One trip: dates, who can see it, a preview of the route, its markers, and what is planned next.
+/// Asks "Delete this trip?" and returns true only when the user confirms.
+Future<bool> confirmTripDeletion(BuildContext context, Trip trip) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Delete trip?'),
+      content: Text('"${trip.title}" will be deleted with its route, markers and photos. This cannot be undone.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+
+  return confirmed ?? false;
+}
+
+/// One trip: dates, who can see it (and the link for guests), a preview of the route, its markers, and what is
+/// planned next. The trip can be changed and deleted from here.
 class TripDetailsScreen extends StatefulWidget {
   const TripDetailsScreen({
     super.key,
@@ -26,6 +54,10 @@ class TripDetailsScreen extends StatefulWidget {
     required this.onRecordOnMap,
     this.index = 0,
     this.showMapPreview = true,
+    this.webBaseUrl = AppConfig.defaultWebBaseUrl,
+    this.onTripChanged,
+    this.onTripDeleted,
+    this.isRecording,
   });
 
   final Trip trip;
@@ -40,6 +72,18 @@ class TripDetailsScreen extends StatefulWidget {
 
   /// Tests turn the preview off: it loads map tiles from the internet.
   final bool showMapPreview;
+
+  /// Address of the web client, for the link that "Copy link" puts on the clipboard.
+  final String webBaseUrl;
+
+  /// Called with the trip as the API stored it, after it was changed here.
+  final ValueChanged<Trip>? onTripChanged;
+
+  /// Called with the trip's id after it was deleted here; the screen then closes itself.
+  final ValueChanged<String>? onTripDeleted;
+
+  /// Whether this trip's route is being recorded right now; such a trip cannot be deleted. No when null.
+  final bool Function()? isRecording;
 
   @override
   State<TripDetailsScreen> createState() => _TripDetailsScreenState();
@@ -62,11 +106,119 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     return (route, markers);
   }
 
-  int get _days => widget.trip.endDate.difference(widget.trip.startDate).inDays + 1;
+  /// The trip as shown: replaced by the API's answer after every change.
+  late Trip _trip = widget.trip;
+
+  /// While a change or the deletion is on its way, nothing that would start another one can be pressed.
+  bool _busy = false;
+
+  // Counted in UTC: a local day is 23 or 25 hours long when the clocks change.
+  int get _days =>
+      DateTime.utc(_trip.endDate.year, _trip.endDate.month, _trip.endDate.day)
+          .difference(DateTime.utc(_trip.startDate.year, _trip.startDate.month, _trip.startDate.day))
+          .inDays +
+      1;
+
+  /// Shows the trip as the API stored it and tells the owner of the screen.
+  void _apply(Trip changed) {
+    widget.onTripChanged?.call(changed);
+    if (mounted) {
+      setState(() => _trip = changed);
+    }
+  }
+
+  Future<void> _edit() => showTripForm(
+        context,
+        trip: _trip,
+        onSave: (draft) async => _apply(await widget.api.updateTrip(_trip.id, draft)),
+      );
+
+  Future<void> _changeAccess(TripAccessLevel level) async {
+    if (_busy || level == _trip.accessLevel) {
+      return;
+    }
+
+    await _run(() async => _apply(await widget.api.changeTripAccess(_trip.id, level)));
+  }
+
+  Future<void> _delete() async {
+    if (_busy) {
+      return;
+    }
+
+    if (widget.isRecording?.call() ?? false) {
+      _toast('Stop the recording of this trip before deleting it.');
+      return;
+    }
+
+    if (!await confirmTripDeletion(context, _trip) || !mounted) {
+      return;
+    }
+
+    // Taken now: once the screen is closed its context cannot be used.
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final route = ModalRoute.of(context);
+    final tripId = _trip.id;
+
+    await _run(() async {
+      await widget.api.deleteTrip(tripId);
+      widget.onTripDeleted?.call(tripId);
+      await _discardBuffered(tripId);
+      // The user may have left the screen meanwhile: then there is nothing to close.
+      if (mounted && (route?.isCurrent ?? false)) {
+        navigator.pop();
+        messenger.showSnackBar(const SnackBar(content: Text('Trip deleted')));
+      }
+    });
+  }
+
+  /// Points of a deleted trip that were never sent have nowhere to go.
+  Future<void> _discardBuffered(String tripId) async {
+    try {
+      var batch = await widget.buffer.peekBatch(tripId);
+      while (batch.isNotEmpty) {
+        await widget.buffer.remove(batch.map((p) => p.clientPointId));
+        batch = await widget.buffer.peekBatch(tripId);
+      }
+    } on Exception {
+      // The trip is deleted all the same; points left on the phone are never shown or sent.
+    }
+  }
+
+  /// Runs one change at a time and shows what the API answered when it fails.
+  Future<void> _run(Future<void> Function() change) async {
+    setState(() => _busy = true);
+    try {
+      await change();
+    } on ApiException catch (e) {
+      _toast(e.message);
+    } on Exception {
+      _toast('Something went wrong. Try again.');
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Future<void> _copyLink(String shareToken) async {
+    await Clipboard.setData(ClipboardData(text: AppConfig.sharedTripLink(widget.webBaseUrl, shareToken)));
+    _toast('Link copied');
+  }
+
+  void _toast(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final trip = widget.trip;
+    final trip = _trip;
+    final shareToken = trip.shareToken;
     final text = Theme.of(context).textTheme;
     final gradient = widget.index.isEven ? AppColors.pinkGradient : AppColors.periwinkleGradient;
 
@@ -88,11 +240,29 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      GlassIconButton(
-                        icon: Icons.arrow_back,
-                        tooltip: 'Back',
-                        color: AppColors.glassDark,
-                        onPressed: () => Navigator.of(context).pop(),
+                      Row(
+                        children: [
+                          GlassIconButton(
+                            icon: Icons.arrow_back,
+                            tooltip: 'Back',
+                            color: AppColors.glassDark,
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
+                          const Spacer(),
+                          GlassIconButton(
+                            icon: Icons.edit_outlined,
+                            tooltip: 'Edit trip',
+                            color: AppColors.glassDark,
+                            onPressed: _busy ? null : _edit,
+                          ),
+                          const SizedBox(width: 8),
+                          GlassIconButton(
+                            icon: Icons.delete_outline,
+                            tooltip: 'Delete trip',
+                            color: AppColors.glassDark,
+                            onPressed: _busy ? null : _delete,
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 48),
                       Text(trip.title, style: text.displaySmall?.copyWith(color: _ink)),
@@ -120,7 +290,6 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                         label: _days == 1 ? '1 day' : '$_days days',
                         color: AppColors.butter,
                       ),
-                      _Pill(icon: _accessIcon(trip.accessLevel), label: trip.accessLevel.label, color: AppColors.pink),
                       FutureBuilder<RouteSummary?>(
                         future: _summary,
                         builder: (context, snapshot) {
@@ -152,6 +321,44 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 24),
+                  Text('Who can see it', style: text.titleLarge),
+                  const SizedBox(height: 8),
+                  GlassPanel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Wraps onto a second line on a narrow phone.
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final level in TripAccessLevel.values)
+                              ChoiceChip(
+                                key: ValueKey('access-${level.name}'),
+                                avatar: Icon(_accessIcon(level), size: 18),
+                                label: Text(level.label),
+                                selected: trip.accessLevel == level,
+                                onSelected: _busy ? null : (_) => _changeAccess(level),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _accessHint(trip.accessLevel),
+                          style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
+                        ),
+                        if (trip.accessLevel == TripAccessLevel.byLink && shareToken != null) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: () => _copyLink(shareToken),
+                            icon: const Icon(Icons.copy),
+                            label: const Text('Copy link'),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 24),
                   Text('About', style: text.titleLarge),
@@ -196,12 +403,6 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                     title: 'Photos',
                     subtitle: 'Add photos and pin them to markers',
                   ),
-                  const SizedBox(height: 8),
-                  const ComingSoonTile(
-                    icon: Icons.ios_share,
-                    title: 'Share link',
-                    subtitle: 'Send the trip to friends who have no account',
-                  ),
                   const SizedBox(height: 32),
                   SizedBox(
                     height: 56,
@@ -212,7 +413,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                         shape: const StadiumBorder(),
                         textStyle: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      onPressed: widget.onRecordOnMap,
+                      onPressed: _busy ? null : widget.onRecordOnMap,
                       icon: const Icon(Icons.map_outlined),
                       label: const Text('Record on map'),
                     ),
@@ -230,6 +431,12 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
         TripAccessLevel.private => Icons.lock_outline,
         TripAccessLevel.byLink => Icons.link,
         TripAccessLevel.public => Icons.public,
+      };
+
+  static String _accessHint(TripAccessLevel level) => switch (level) {
+        TripAccessLevel.private => 'Only you can see this trip.',
+        TripAccessLevel.byLink => 'Anyone with the link can view it, without an account.',
+        TripAccessLevel.public => 'Anyone can view this trip.',
       };
 }
 

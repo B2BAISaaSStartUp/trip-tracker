@@ -92,6 +92,29 @@ class HttpApiClient implements ApiClient, AuthApi {
   }
 
   @override
+  Future<Trip> createTrip(TripDraft draft) async {
+    final result = await _send('POST', '/api/trips', body: draft.toJson());
+    return Trip.fromJson(result as Map<String, dynamic>);
+  }
+
+  @override
+  Future<Trip> updateTrip(String tripId, TripDraft draft) async {
+    final result = await _send('PUT', '/api/trips/$tripId', body: draft.toJson());
+    return Trip.fromJson(result as Map<String, dynamic>);
+  }
+
+  @override
+  Future<void> deleteTrip(String tripId) async {
+    await _send('DELETE', '/api/trips/$tripId');
+  }
+
+  @override
+  Future<Trip> changeTripAccess(String tripId, TripAccessLevel level) async {
+    final result = await _send('PUT', '/api/trips/$tripId/access-level', body: {'accessLevel': level.apiName});
+    return Trip.fromJson(result as Map<String, dynamic>);
+  }
+
+  @override
   Future<List<RoutePoint>> getRoute(String tripId, {bool simplified = false}) async {
     final result = await _send(
       'GET',

@@ -18,8 +18,8 @@ class FakeApiClient implements ApiClient {
     Map<String, List<RoutePoint>>? routes,
     Map<String, List<TripMarker>>? markers,
     this.delay = const Duration(milliseconds: 400),
-  })  : trips = trips ?? demoTrips,
-        // Copies: uploaded points are added to this client's own routes, never to the shared demo lists.
+  })  : trips = List.of(trips ?? demoTrips),
+        // Copies: new trips and uploaded points go to this client's own lists, never to the shared demo lists.
         routes = {for (final entry in (routes ?? demoRoutes).entries) entry.key: List.of(entry.value)},
         // A copy: the demo lists are shared and constant, and this client edits its own.
         markers = markers ?? {for (final entry in demoMarkers.entries) entry.key: List.of(entry.value)};
@@ -51,6 +51,7 @@ class FakeApiClient implements ApiClient {
       startDate: DateTime(2026, 7, 12),
       endDate: DateTime(2026, 7, 18),
       accessLevel: TripAccessLevel.public,
+      shareToken: 'demo-carpathians',
     ),
     Trip(
       id: lvivId,
@@ -59,6 +60,7 @@ class FakeApiClient implements ApiClient {
       startDate: DateTime(2026, 5, 2),
       endDate: DateTime(2026, 5, 4),
       accessLevel: TripAccessLevel.byLink,
+      shareToken: 'demo-lviv',
     ),
     // No route and no markers yet: shows the empty state.
     Trip(
@@ -67,6 +69,7 @@ class FakeApiClient implements ApiClient {
       startDate: DateTime(2025, 8, 20),
       endDate: DateTime(2025, 8, 27),
       accessLevel: TripAccessLevel.private,
+      shareToken: 'demo-odesa',
     ),
   ];
 
@@ -173,8 +176,76 @@ class FakeApiClient implements ApiClient {
   @override
   Future<List<Trip>> getMyTrips() async {
     await Future<void>.delayed(delay);
-    return List.unmodifiable(trips);
+    // Like the server: the latest start date first.
+    final sorted = List.of(trips)..sort((a, b) => b.startDate.compareTo(a.startDate));
+    return List.unmodifiable(sorted);
   }
+
+  @override
+  Future<Trip> createTrip(TripDraft draft) async {
+    await Future<void>.delayed(delay);
+    final trip = _tripFrom(draft, id: _uuid.v4(), accessLevel: TripAccessLevel.private, shareToken: _uuid.v4());
+    trips.add(trip);
+    return trip;
+  }
+
+  @override
+  Future<Trip> updateTrip(String tripId, TripDraft draft) async {
+    await Future<void>.delayed(delay);
+    final index = _indexOfTrip(tripId);
+    final old = trips[index];
+    return trips[index] = _tripFrom(draft, id: tripId, accessLevel: old.accessLevel, shareToken: old.shareToken);
+  }
+
+  @override
+  Future<void> deleteTrip(String tripId) async {
+    await Future<void>.delayed(delay);
+    trips.removeAt(_indexOfTrip(tripId));
+    // Like the server, deleting a trip removes its route and markers.
+    routes.remove(tripId);
+    markers.remove(tripId);
+  }
+
+  @override
+  Future<Trip> changeTripAccess(String tripId, TripAccessLevel level) async {
+    await Future<void>.delayed(delay);
+    final index = _indexOfTrip(tripId);
+    final old = trips[index];
+    return trips[index] = Trip(
+      id: old.id,
+      title: old.title,
+      description: old.description,
+      startDate: old.startDate,
+      endDate: old.endDate,
+      accessLevel: level,
+      shareToken: old.shareToken,
+    );
+  }
+
+  int _indexOfTrip(String tripId) {
+    final index = trips.indexWhere((t) => t.id == tripId);
+    if (index < 0) {
+      throw const ApiException('Trip was not found', statusCode: 404, code: 'trip.not.found');
+    }
+
+    return index;
+  }
+
+  static Trip _tripFrom(
+    TripDraft draft, {
+    required String id,
+    required TripAccessLevel accessLevel,
+    required String? shareToken,
+  }) =>
+      Trip(
+        id: id,
+        title: draft.title,
+        description: draft.description,
+        startDate: draft.startDate,
+        endDate: draft.endDate,
+        accessLevel: accessLevel,
+        shareToken: shareToken,
+      );
 
   @override
   /// The demo does not simplify: the simplified route is the full one.

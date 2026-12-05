@@ -4,6 +4,7 @@ import 'core/api/api_client.dart';
 import 'core/auth/app_mode.dart';
 import 'core/auth/app_session.dart';
 import 'core/auth/auth_api.dart';
+import 'core/config/app_config.dart';
 import 'core/location/location_service.dart';
 import 'core/tracking/track_point_buffer.dart';
 import 'features/auth/account_sheet.dart';
@@ -24,6 +25,7 @@ class TripTrackerApp extends StatefulWidget {
     required this.auth,
     required this.buffer,
     required this.location,
+    this.webBaseUrl = AppConfig.defaultWebBaseUrl,
   });
 
   final AppSession session;
@@ -39,6 +41,9 @@ class TripTrackerApp extends StatefulWidget {
 
   final TrackPointBuffer buffer;
   final LocationService location;
+
+  /// Address of the web client, for the trip links the app copies.
+  final String webBaseUrl;
 
   @override
   State<TripTrackerApp> createState() => _TripTrackerAppState();
@@ -105,6 +110,7 @@ class _TripTrackerAppState extends State<TripTrackerApp> {
       api: demo ? widget.demoApi : widget.liveApi,
       buffer: widget.buffer,
       location: widget.location,
+      webBaseUrl: widget.webBaseUrl,
       isDemo: demo,
       onAccount: () => showAccountSheet(context, session: session, auth: widget.auth),
     );

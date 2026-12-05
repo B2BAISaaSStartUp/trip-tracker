@@ -84,8 +84,8 @@ void main() {
     expect(find.textContaining('No route recorded yet'), findsOneWidget);
     expect(find.text('Markers'), findsNothing);
 
-    await tester.scrollUntilVisible(find.text('Share link'), 200);
-    expect(find.text('Coming soon'), findsNWidgets(2));
+    await tester.scrollUntilVisible(find.text('Photos'), 200);
+    expect(find.text('Coming soon'), findsOneWidget);
   });
 
   testWidgets('Record on map hands the trip over to the map', (tester) async {

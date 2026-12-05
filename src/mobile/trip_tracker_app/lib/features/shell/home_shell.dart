@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/trip.dart';
+import '../../core/config/app_config.dart';
 import '../../core/location/location_service.dart';
 import '../../core/tracking/track_point_buffer.dart';
 import '../../core/tracking/track_recorder.dart';
@@ -21,12 +22,16 @@ class HomeShell extends StatefulWidget {
     required this.location,
     required this.isDemo,
     this.onAccount,
+    this.webBaseUrl = AppConfig.defaultWebBaseUrl,
   });
 
   final ApiClient api;
   final TrackPointBuffer buffer;
   final LocationService location;
   final bool isDemo;
+
+  /// Address of the web client, for the trip links the app copies.
+  final String webBaseUrl;
 
   /// Opens the account sheet from the Trips tab. No button when null.
   final VoidCallback? onAccount;
@@ -43,6 +48,9 @@ class _HomeShellState extends State<HomeShell> {
 
   /// The trip new route points are recorded for; chosen on the Trips tab.
   Trip? _activeTrip;
+
+  /// Goes up whenever a trip is changed or deleted on its own screen, which makes the list load again.
+  int _tripsRevision = 0;
 
   /// One recorder per home: it records with this home's API, and switching between demo and the real API (a new
   /// home) stops it. What it buffered stays on the phone.
@@ -63,16 +71,55 @@ class _HomeShellState extends State<HomeShell> {
         _tab = _mapTab;
       });
 
+  /// The list is loaded again, and the map shows the new values of the active trip.
+  void _tripChanged(Trip trip) {
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _tripsRevision++;
+      if (_activeTrip?.id == trip.id) {
+        _activeTrip = trip;
+      }
+    });
+  }
+
+  /// The list is loaded again, and the map lets go of a trip that no longer exists.
+  void _tripDeleted(String tripId) {
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _tripsRevision++;
+      if (_activeTrip?.id == tripId) {
+        _activeTrip = null;
+      }
+    });
+  }
+
+  bool _isRecording(String tripId) => _recorder.status != RecorderStatus.idle && _recorder.tripId == tripId;
+
   void _openDetails(Trip trip, int index) {
+    // The trip as it is now: it may be changed on its screen before "Record on map" is pressed.
+    var current = trip;
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (routeContext) => TripDetailsScreen(
-        trip: trip,
+        trip: current,
         index: index,
         api: widget.api,
         buffer: widget.buffer,
+        webBaseUrl: widget.webBaseUrl,
+        isRecording: () => _isRecording(trip.id),
+        onTripChanged: (changed) {
+          current = changed;
+          _tripChanged(changed);
+        },
+        onTripDeleted: _tripDeleted,
         onRecordOnMap: () {
           Navigator.of(routeContext).pop();
-          _openOnMap(trip);
+          _openOnMap(current);
         },
       ),
     ));
@@ -94,6 +141,7 @@ class _HomeShellState extends State<HomeShell> {
                   isDemo: widget.isDemo,
                   onAccount: widget.onAccount,
                   onTripSelected: _openDetails,
+                  revision: _tripsRevision,
                 ),
                 MapScreen(
                   api: widget.api,
