@@ -31,18 +31,18 @@ internal sealed class ControllerExchange : IDisposable
     public async Task<ClientAnswer> ExecuteAsync(IResult result)
     {
         await result.ExecuteAsync(Context);
-        return new ClientAnswer(
-            Context.Response.StatusCode,
-            Encoding.UTF8.GetString(_body.ToArray()),
-            Context.Response.Headers);
+        return new ClientAnswer(Context.Response.StatusCode, _body.ToArray(), Context.Response.Headers);
     }
 
     public void Dispose() => _services.Dispose();
 }
 
 /// <summary>Status, body and headers of a response.</summary>
-internal sealed record ClientAnswer(int Status, string Body, IHeaderDictionary Headers)
+internal sealed record ClientAnswer(int Status, byte[] Bytes, IHeaderDictionary Headers)
 {
+    /// <summary>The body read as text.</summary>
+    public string Body => Encoding.UTF8.GetString(Bytes);
+
     /// <summary>The <c>result</c> of a successful envelope.</summary>
     public JsonElement Result => Envelope().GetProperty("result");
 
