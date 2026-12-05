@@ -31,7 +31,7 @@ EF Core InMemory не повідомляє про повторний уніка�
 | Сервер | xUnit 2.9.3, Microsoft.NET.Test.Sdk 17.14.1, EF Core InMemory 9.0.4 |
 | Веб-клієнт | xUnit, bUnit 2.15.2 |
 | Мобільний застосунок | `flutter_test`, `sqflite_common_ffi`, `MockClient` із пакета `http`, `flutter analyze` |
-| Покриття .NET | Вбудований збирач Code Coverage з Microsoft.NET.Test.Sdk; звіт — ReportGenerator |
+| Покриття .NET | Вбудований збирач Code Coverage з Microsoft.NET.Test.Sdk; поріг у CI перевіряє скрипт check_coverage.py (Python 3); для перегляду звітів — ReportGenerator |
 
 Лабораторна робота № 1 та інструкція називали також Moq, NetArchTest, Playwright та Appium. У репозиторії їх не використано: замість Moq написано власні підробки, а замість NetArchTest — власні перевірки меж (див. [ADR-0002](../architecture/adr/0002-module-boundaries.md)).
 
@@ -44,7 +44,7 @@ EF Core InMemory не повідомляє про повторний уніка�
 - нова логіка має тести: за інструкцією до лабораторної роботи № 4, без тесту вона не проходить рев'ю;
 - нові тести проходять на Linux, де працює CI, без бази даних, Docker і секретів.
 
-Ціль покриття — не менше 70% серверного коду модульними тестами (NFR-19). CI покриття не збирає і поріг не перевіряє, тому його вимірюють локально.
+Ціль покриття — не менше 70% серверного коду модульними тестами (NFR-19). CI вимірює покриття рядків сервера й не проходить, якщо воно нижче (див. [поріг покриття](#поріг-покриття)).
 
 Назви серверних тестів мають вигляд `<Що>_<Умова>_<Результат>`.
 
@@ -87,7 +87,7 @@ dotnet tool install dotnet-reportgenerator-globaltool --tool-path TestResults/to
 ./TestResults/tools/reportgenerator "-reports:TestResults/web/**/*.cobertura.xml" "-targetdir:TestResults/report-web" "-reporttypes:Html;TextSummary" "-assemblyfilters:+TripTracker.Web"
 ```
 
-Підсумок буде у файлі `Summary.txt`, докладний звіт — в `index.html` у відповідній папці. Папку `TestResults/` не додають у Git. Якщо в ній лишилися дані попередніх запусків, видаліть її перед новим вимірюванням. Команди перевірено в Git Bash на Windows із ReportGenerator 5.6.1.
+Підсумок буде у файлі `Summary.txt`, докладний звіт — в `index.html` у відповідній папці. Папку `TestResults/` не додають у Git. Якщо в ній лишилися дані попередніх запусків, видаліть її перед новим вимірюванням. Команди перевірено в Git Bash на Windows із ReportGenerator 5.6.1. Звіт за цими командами враховує й згенеровані міграції; число, яке перевіряє CI, дають команди з розділу [Поріг покриття](#поріг-покриття).
 
 ## Запуск у CI
 
@@ -95,11 +95,30 @@ dotnet tool install dotnet-reportgenerator-globaltool --tool-path TestResults/to
 
 | Завдання | Кроки |
 | --- | --- |
-| `server` | Відновлення пакетів, збирання Release і тести серверного рішення; SDK .NET 9 |
-| `web` | Те саме для рішення веб-клієнта |
+| `server` | Відновлення пакетів, збирання Release, тести серверного рішення зі збором покриття, перевірка порога покриття; SDK .NET 9 |
+| `web` | Відновлення пакетів, збирання Release і тести рішення веб-клієнта; SDK .NET 9; покриття не збирається |
 | `mobile` | Стабільний Flutter, системна бібліотека SQLite, `flutter pub get`, `flutter analyze`, `flutter test` |
 
-Якщо тести `server` або `web` не пройшли, результати зберігаються як артефакт на 7 днів.
+Результати тестів і звіти покриття `server` зберігаються як артефакт на 7 днів після кожного запуску, крім скасованого; результати тестів `web` — лише якщо тести не пройшли.
+
+### Поріг покриття
+
+Крок `Check line coverage` запускає [check_coverage.py](../../.github/scripts/check_coverage.py). Скрипт об'єднує всі звіти Cobertura рядок за рядком і рахує унікальні рядки серверних збірок. Тестові та сторонні збірки й згенеровані міграції EF Core виключено [налаштуваннями збирача](../../tests/coverage.runsettings). Поріг 70% задано в скрипті (`MINIMUM_LINE_COVERAGE`). Відсоток і таблицю по збірках видно в журналі кроку й у підсумку запуску.
+
+Той самий підрахунок локально (з кореня репозиторію; потрібен Python 3, у Linux і macOS команда `python3`; перед повторним запуском видаліть `TestResults/coverage`):
+
+```bash
+dotnet test src/server/TripTracker.Server/TripTracker.Server.sln --configuration Release --collect "Code Coverage;Format=cobertura" --settings tests/coverage.runsettings --results-directory TestResults/coverage
+python .github/scripts/check_coverage.py TestResults/coverage
+```
+
+| Локальний запуск 06.12.2026 (Windows, .NET SDK 9.0.321), 1050 тестів | Покриття рядків |
+| --- | --- |
+| Release, як у CI | 88,6% (2930 із 3306) |
+| Debug | 88,1% (3645 із 4136) |
+| Release разом із міграціями, для порівняння | 75,9% (3500 із 4611) |
+
+У запуску CI чернетки pull request TT-42 на Ubuntu об'єднаний звіт містив ті самі 2930 із 3306 рядків.
 
 ## Результати
 
@@ -169,7 +188,7 @@ dotnet tool install dotnet-reportgenerator-globaltool --tool-path TestResults/to
 | Api | 48,0% (239 із 498) | 88,4% (440 із 498) |
 | Сервер разом | не вимірювали | 77,3% (4223 із 5465) |
 
-В Api контролери, хуки й адаптери покриті за рядками повністю; непокритими лишилися переважно `Program.cs` і справжні підключення перевірок `/health`. Згенеровані міграції входять у покриття сервера; без них воно становить 88,1%.
+В Api контролери, хуки й адаптери покриті за рядками повністю; непокритими лишилися переважно `Program.cs` і справжні підключення перевірок `/health`. У цьому вимірюванні згенеровані міграції входять у покриття сервера; без них воно становить 88,1%. З TT-42 поріг CI рахують без них.
 
 ## Обов'язкові тести модулів
 
@@ -241,7 +260,7 @@ dotnet tool install dotnet-reportgenerator-globaltool --tool-path TestResults/to
 | TC-23 | NFR-09 | Перевірити протокол TLS на розгорнутій системі | Лише HTTPS із TLS 1.2+ | Ручна; потрібне розгортання | Не виконано |
 | TC-24 | NFR-10 | Зареєструватися й перевірити збережені дані | Пароль не зберігається відкритим текстом | `Register_DoesNotStoreThePassword` | Пройдено (авто) |
 | TC-25 | NFR-11 | Перевірити термін дії токена й токен з іншим ключем | Токен діє налаштований час; чужий підпис відхилено | `AccessToken_ExpiresAfterTheConfiguredLifetime`, `AccessToken_SignedWithAnotherKey_IsRejected` | Пройдено (авто) |
-| TC-26 | NFR-19 | Виміряти покриття серверного коду командами вище | Не менше 70% | Локальне вимірювання | Пройдено: 78,7% рядків |
+| TC-26 | NFR-19 | Виміряти покриття серверного коду командами з розділу [Поріг покриття](#поріг-покриття) | Не менше 70% | Крок `Check line coverage` у CI; локально той самий скрипт | Пройдено: 78,7% рядків 01.12.2026; 88,6% 06.12.2026 (без міграцій) |
 
 ## Прогалини та ризики
 
