@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TripTracker.SharedKernel.TripTracker.Core;
 using TripTracker.Trips.Application;
 using TripTracker.Trips.Contracts;
 using TripTracker.Trips.Persistence;
@@ -12,6 +13,8 @@ public static class TripsModule
 {
     /// <summary>Name of the connection string used by the Trips module.</summary>
     public const string ConnectionStringName = "Trips";
+
+    internal const string MigrationsHistoryTable = "__ef_migrations_history";
 
     /// <summary>
     /// Registers Trips services. Reads <c>ConnectionStrings:Trips</c> from configuration
@@ -27,7 +30,21 @@ public static class TripsModule
                 $"Connection string 'ConnectionStrings:{ConnectionStringName}' is not configured.");
         }
 
-        services.AddDbContext<TripsDbContext>(options => options.UseNpgsql(connectionString));
+        Register(
+            services,
+            db => db.UseNpgsql(
+                connectionString,
+                npgsql => npgsql.MigrationsHistoryTable(MigrationsHistoryTable, TripsDbContext.SchemaName)));
+
+        services.AddScoped<IDatabaseMigrator, TripsDatabaseMigrator>();
+
+        return services;
+    }
+
+    /// <summary>Wires everything except the database provider, which tests replace with an in-memory one.</summary>
+    internal static void Register(IServiceCollection services, Action<DbContextOptionsBuilder> configureDatabase)
+    {
+        services.AddDbContext<TripsDbContext>(configureDatabase);
         services.AddScoped<ITripRepository, TripRepository>();
 
         services.AddSingleton(TimeProvider.System);
@@ -36,7 +53,5 @@ public static class TripsModule
         services.AddScoped<ITripModeration, TripModerationService>();
         services.AddScoped<ITripModerationListing, TripModerationListing>();
         services.AddScoped<ITripModerationQuery, TripModerationQueryService>();
-
-        return services;
     }
 }

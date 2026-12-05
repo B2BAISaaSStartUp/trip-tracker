@@ -1,4 +1,5 @@
 using CSharpFunctionalExtensions;
+using Microsoft.EntityFrameworkCore;
 using TripTracker.SharedKernel.TripTracker.Core;
 using TripTracker.SharedKernel.TripTracker.Core.Validation;
 using TripTracker.SharedKernel.TripTracker.SharedKernel;
@@ -121,13 +122,23 @@ internal sealed class TripService : ITripService
             return trip.Error;
         }
 
-        foreach (var hook in _deletionHooks)
+        try
         {
-            var hooked = await hook.OnTripDeletingAsync(tripId, ct);
-            if (hooked.IsFailure)
+            foreach (var hook in _deletionHooks)
             {
-                return hooked;
+                var hooked = await hook.OnTripDeletingAsync(tripId, ct);
+                if (hooked.IsFailure)
+                {
+                    return hooked;
+                }
             }
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A hook found its rows already removed, normally by another request that is deleting the same trip and
+            // goes on with it. If only a single marker or photo was removed meanwhile, the trip stays and deleting it
+            // again succeeds.
+            return TripErrors.NotFound();
         }
 
         // Another request may have deleted the trip since it was read, for example after a second click on Delete.

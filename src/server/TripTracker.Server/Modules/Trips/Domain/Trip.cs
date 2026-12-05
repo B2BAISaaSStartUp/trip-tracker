@@ -159,6 +159,12 @@ internal sealed class Trip
             return titleResult.Error;
         }
 
+        // As for the title: PostgreSQL cannot hold a NUL character.
+        if (description?.Contains('\0') == true)
+        {
+            return Errors.Validation.ValueIsInvalid("Description", "must not contain the NUL character");
+        }
+
         var trimmedDescription = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         if (trimmedDescription?.Length > DescriptionMaxLength)
         {

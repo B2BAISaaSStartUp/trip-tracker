@@ -15,7 +15,7 @@
 
 Порти бази й сховища доступні лише на `127.0.0.1`. Порти API та веб-клієнта відкриті, щоб до API міг звернутися телефон із локальної мережі. Застосунок для Android працює поза Docker. Загальну схему показано на [діаграмі локального розгортання](../../docs/architecture/diagrams/README.md#діаграма-3-локальне-розгортання).
 
-> **Обмеження.** Compose створює лише схеми, а таблиці створюють міграції EF Core, які API застосовує під час запуску (`Database:MigrateOnStartup`). Міграції мають Identity, Photos, Profile (TT-20), Markers (TT-26) і Tracking (TT-27); Trips отримає їх у TT-33.
+> **Обмеження.** Compose створює лише схеми, а таблиці створюють міграції EF Core, які API застосовує під час запуску (`Database:MigrateOnStartup`). Міграції мають Identity, Photos, Profile (TT-20), Markers (TT-26), Tracking (TT-27) і Trips (TT-33).
 
 ## Швидкий старт
 
@@ -97,7 +97,7 @@ docker compose exec postgres psql -U triptracker -d triptracker -c "\dn"
 docker compose exec postgres psql -U triptracker -d triptracker -c "\dt identity.*"
 ```
 
-**Нова міграція.** Змінили модель — створіть міграцію з кореня репозиторію (рядок підключення передається змінною середовища, див. фабрику контексту; `<Модуль>` — `Identity`, `Photos`, `Profile`, `Markers` або `Tracking`):
+**Нова міграція.** Змінили модель — створіть міграцію з кореня репозиторію (рядок підключення передається змінною середовища, див. фабрику контексту; `<Модуль>` — `Identity`, `Photos`, `Profile`, `Markers`, `Tracking` або `Trips`):
 
 ```bash
 export ConnectionStrings__<Модуль>="Host=localhost;Database=triptracker;Username=triptracker;Password=<пароль з .env>"
