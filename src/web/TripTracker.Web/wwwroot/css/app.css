@@ -30,6 +30,30 @@ h1:focus {
   overflow-wrap: anywhere;
 }
 
+/* The facts of a trip stand side by side on a wide screen and wrap one under another on a narrow one. */
+.trip-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  margin: 0 0 24px;
+}
+
+.trip-facts dt {
+  font-size: 0.875rem;
+  color: var(--mud-palette-text-secondary);
+}
+
+.trip-facts dd {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+/* Keeps the line breaks the author typed. */
+.trip-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .app-loading {
   padding: 24px;
   font-family: Helvetica, Arial, sans-serif;

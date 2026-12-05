@@ -1,6 +1,5 @@
 @page "/trips"
 @attribute [Authorize]
-@using System.Globalization
 @using TripTracker.SharedKernel.TripTracker.Trips
 @inject IApiClient Api
 
@@ -31,9 +30,11 @@ else
             <MudTh>End date</MudTh>
         </HeaderContent>
         <RowTemplate>
-            <MudTd DataLabel="Title"><span class="trip-title">@context.Title</span></MudTd>
-            <MudTd DataLabel="Start date">@FormatDate(context.StartDate)</MudTd>
-            <MudTd DataLabel="End date">@FormatDate(context.EndDate)</MudTd>
+            <MudTd DataLabel="Title">
+                <MudLink Href="@($"trips/{context.Id}")" Underline="Underline.Always" Class="trip-title">@context.Title</MudLink>
+            </MudTd>
+            <MudTd DataLabel="Start date">@DisplayText.Date(context.StartDate)</MudTd>
+            <MudTd DataLabel="End date">@DisplayText.Date(context.EndDate)</MudTd>
         </RowTemplate>
     </MudTable>
 
@@ -50,9 +51,6 @@ else
     private IReadOnlyList<ApiError> _errors = [];
 
     protected override Task OnInitializedAsync() => LoadAsync();
-
-    // The English UI must not take month names from the browser's language.
-    private static string FormatDate(DateOnly date) => date.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
 
     // A 401 needs no handling here: BearerTokenHandler ends the session, which redirects to the login page.
     private async Task LoadAsync()

@@ -15,7 +15,13 @@ internal sealed class FakeApiClient : IApiClient
 
     public Queue<ApiResult<PagedList<TripDto>>> TripResults { get; } = new();
 
-    public Queue<ApiResult<TripDto>> SingleTripResults { get; } = new();
+    /// <summary>
+    /// Answers to <see cref="GetTripAsync"/>, used up in order. A task that is not complete keeps the page waiting.
+    /// </summary>
+    public Queue<Task<ApiResult<TripDto>>> SingleTripAnswers { get; } = new();
+
+    /// <summary>The cancellation tokens passed to <see cref="GetTripAsync"/>, in call order.</summary>
+    public List<CancellationToken> SingleTripTokens { get; } = [];
 
     public ApiResult<IReadOnlyList<TrackPointDto>> RouteResult { get; set; } =
         ApiResult<IReadOnlyList<TrackPointDto>>.Success([]);
@@ -59,8 +65,12 @@ internal sealed class FakeApiClient : IApiClient
     public Task<ApiResult<TripDto>> GetTripAsync(Guid tripId, CancellationToken ct = default)
     {
         SingleTripRequests.Add(tripId);
-        return Task.FromResult(SingleTripResults.Dequeue());
+        SingleTripTokens.Add(ct);
+        return SingleTripAnswers.Dequeue();
     }
+
+    /// <summary>Prepares the next answer to <see cref="GetTripAsync"/>.</summary>
+    public void AnswerTrip(ApiResult<TripDto> result) => SingleTripAnswers.Enqueue(Task.FromResult(result));
 
     public Task<ApiResult<IReadOnlyList<TrackPointDto>>> GetSimplifiedRouteAsync(
         Guid tripId,

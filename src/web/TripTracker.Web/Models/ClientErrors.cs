@@ -10,4 +10,13 @@ public static class ClientErrors
         "client.session.not.started",
         "You could not be signed in. Check that your device's date and time are correct.",
         ErrorType.FAILURE);
+
+    /// <summary>
+    /// Shown instead of whatever the API said when a trip cannot be loaded, so that no technical detail reaches the
+    /// screen.
+    /// </summary>
+    public static ApiError TripNotLoaded { get; } = new(
+        "client.trip.not.loaded",
+        "This trip could not be loaded. Check your connection and try again.",
+        ErrorType.FAILURE);
 }

@@ -1,0 +1,116 @@
+@page "/trips/{Id:guid}"
+@attribute [Authorize]
+@using TripTracker.SharedKernel.TripTracker.SharedKernel
+@using TripTracker.SharedKernel.TripTracker.Trips
+@implements IDisposable
+@inject IApiClient Api
+
+<PageTitle>@Heading - TripTracker</PageTitle>
+
+<MudLink Href="trips" Underline="Underline.Always">Back to my trips</MudLink>
+
+@* One heading for every state: focus moves to it after navigation and must not be lost when the trip arrives. *@
+<MudText Typo="Typo.h4" HtmlTag="h1" GutterBottom="true" Class="trip-title mt-2">@Heading</MudText>
+
+@if (_loading)
+{
+    <MudProgressCircular Indeterminate="true" aria-label="Loading the trip" />
+}
+else if (_notFound)
+{
+    <MudText>This trip does not exist, or you are not allowed to see it.</MudText>
+}
+else if (_trip is null)
+{
+    <ErrorAlert Errors="@([ClientErrors.TripNotLoaded])" />
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="LoadAsync">Try again</MudButton>
+}
+else
+{
+    <dl class="trip-facts">
+        <div>
+            <dt>Dates</dt>
+            <dd>@DisplayText.Date(_trip.StartDate) – @DisplayText.Date(_trip.EndDate)</dd>
+        </div>
+        <div>
+            <dt>Duration</dt>
+            <dd>@DisplayText.Days(_trip.StartDate, _trip.EndDate)</dd>
+        </div>
+        <div>
+            <dt>Who can see it</dt>
+            <dd>@DisplayText.Access(_trip.AccessLevel)</dd>
+        </div>
+    </dl>
+
+    @if (string.IsNullOrWhiteSpace(_trip.Description))
+    {
+        <MudText Class="trip-no-description">No description.</MudText>
+    }
+    else
+    {
+        <p class="trip-description">@_trip.Description</p>
+    }
+}
+
+@code {
+    private bool _loading = true;
+    private bool _notFound;
+    private TripDto? _trip;
+    private Guid? _requestedId;
+    private CancellationTokenSource? _cancellation;
+
+    /// <summary>The trip to show, taken from the address.</summary>
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private string Heading => _trip?.Title ?? (_notFound ? "Trip not found" : "Trip");
+
+    // Parameters are also set again when the page is only re-rendered, for example on a change of the session.
+    protected override Task OnParametersSetAsync() => Id == _requestedId ? Task.CompletedTask : LoadAsync();
+
+    public void Dispose() => CancelLoading();
+
+    // A 401 needs no handling here: BearerTokenHandler ends the session, which redirects to the login page.
+    private async Task LoadAsync()
+    {
+        CancelLoading();
+        _cancellation = new CancellationTokenSource();
+        var token = _cancellation.Token;
+
+        _requestedId = Id;
+        _trip = null;
+        _notFound = false;
+        _loading = true;
+
+        try
+        {
+            var result = await Api.GetTripAsync(Id, token);
+            if (token.IsCancellationRequested)
+            {
+                // The page was left, or shows another trip by now.
+                return;
+            }
+
+            if (result.IsSuccess)
+            {
+                _trip = result.Value;
+            }
+            else
+            {
+                _notFound = result.Errors.Any(error => error.Type == ErrorType.NOT_FOUND);
+            }
+
+            _loading = false;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+    }
+
+    private void CancelLoading()
+    {
+        _cancellation?.Cancel();
+        _cancellation?.Dispose();
+        _cancellation = null;
+    }
+}
