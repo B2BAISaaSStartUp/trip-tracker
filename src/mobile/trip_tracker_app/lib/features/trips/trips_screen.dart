@@ -6,8 +6,8 @@ import '../../core/api/trip.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_layout.dart';
 import '../../theme/glass.dart';
-import '../common/coming_soon_tile.dart';
 import 'trip_card.dart';
+import 'trip_form_sheet.dart';
 
 /// The signed-in user's trips. Tapping a trip opens its details.
 class TripsScreen extends StatefulWidget {
@@ -51,6 +51,18 @@ class _TripsScreenState extends State<TripsScreen> {
     });
     return next.then((_) {}, onError: (_) {});
   }
+
+  /// Opens the form of a new trip; once the API has stored it, the list is loaded again.
+  Future<void> _createTrip() => showTripForm(
+        context,
+        onSave: (draft) async {
+          await widget.api.createTrip(draft);
+          if (mounted) {
+            // Not awaited: the form closes at once, and the list shows its own progress.
+            _reload();
+          }
+        },
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +113,12 @@ class _TripsScreenState extends State<TripsScreen> {
                 AppLayout.navBarSpace + 16,
               ),
               children: [
-                _Header(isDemo: widget.isDemo, onRefresh: _reload, onAccount: widget.onAccount),
+                _Header(
+                  isDemo: widget.isDemo,
+                  onRefresh: _reload,
+                  onNewTrip: _createTrip,
+                  onAccount: widget.onAccount,
+                ),
                 const SizedBox(height: 24),
                 body,
               ],
@@ -114,29 +131,12 @@ class _TripsScreenState extends State<TripsScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.isDemo, required this.onRefresh, this.onAccount});
+  const _Header({required this.isDemo, required this.onRefresh, required this.onNewTrip, this.onAccount});
 
   final bool isDemo;
   final VoidCallback onRefresh;
+  final VoidCallback onNewTrip;
   final VoidCallback? onAccount;
-
-  /// Creating trips is planned for the next sprint: explain it instead of a button that does nothing.
-  static void _showNewTripSoon(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => const SafeArea(
-        child: Padding(
-          padding: EdgeInsets.all(16),
-          child: ComingSoonTile(
-            icon: Icons.add_location_alt_outlined,
-            title: 'New trip',
-            subtitle: 'Title, dates and who can see it. Arrives next sprint.',
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -196,7 +196,7 @@ class _Header extends StatelessWidget {
         GlassIconButton(
           icon: Icons.add,
           tooltip: 'New trip',
-          onPressed: () => _showNewTripSoon(context),
+          onPressed: onNewTrip,
         ),
       ],
     );
