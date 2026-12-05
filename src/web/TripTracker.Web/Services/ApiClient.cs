@@ -93,8 +93,8 @@ public sealed class ApiClient : IApiClient
     }
 
     /// <summary>
-    /// For an unexpected failure the API puts the raw exception message into <c>server.internal</c>
-    /// (CLAUDE.md, section 7). It is replaced here, so that it can never reach the UI.
+    /// For an unexpected failure the API answers <c>server.internal</c> with a general message. The UI shows its own
+    /// wording instead, so that whatever a server puts into that message never reaches the screen.
     /// </summary>
     private static ApiError Sanitize(ApiError error) =>
         error.Code == ServerInternalCode
