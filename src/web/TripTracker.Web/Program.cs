@@ -27,5 +27,6 @@ builder.Services
     .AddHttpClient<IApiClient, ApiClient>(client => client.BaseAddress = api.BaseUrl)
     .AddHttpMessageHandler<BearerTokenHandler>();
 builder.Services.AddMudServices();
+builder.Services.AddScoped<IMapRenderer, LeafletMapRenderer>();
 
 await builder.Build().RunAsync();

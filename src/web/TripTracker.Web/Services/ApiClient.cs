@@ -3,7 +3,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using TripTracker.SharedKernel.TripTracker.Core;
 using TripTracker.SharedKernel.TripTracker.Identity;
+using TripTracker.SharedKernel.TripTracker.Markers;
 using TripTracker.SharedKernel.TripTracker.SharedKernel;
+using TripTracker.SharedKernel.TripTracker.Tracking;
 using TripTracker.SharedKernel.TripTracker.Trips;
 using TripTracker.Web.Models;
 
@@ -40,8 +42,30 @@ public sealed class ApiClient : IApiClient
             route += $"&search={Uri.EscapeDataString(query.Search)}";
         }
 
-        return SendAsync<PagedList<TripDto>>(new HttpRequestMessage(HttpMethod.Get, route), ct);
+        return GetAsync<PagedList<TripDto>>(route, ct);
     }
+
+    /// <inheritdoc />
+    public Task<ApiResult<TripDto>> GetTripAsync(Guid tripId, CancellationToken ct = default) =>
+        GetAsync<TripDto>($"api/trips/{tripId}", ct);
+
+    /// <inheritdoc />
+    public Task<ApiResult<IReadOnlyList<TrackPointDto>>> GetSimplifiedRouteAsync(
+        Guid tripId,
+        CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<TrackPointDto>>($"api/trips/{tripId}/track?simplified=true", ct);
+
+    /// <inheritdoc />
+    public Task<ApiResult<TrackSummaryDto>> GetTrackSummaryAsync(Guid tripId, CancellationToken ct = default) =>
+        GetAsync<TrackSummaryDto>($"api/trips/{tripId}/track/summary", ct);
+
+    /// <inheritdoc />
+    public Task<ApiResult<IReadOnlyList<MarkerDto>>> GetMarkersAsync(Guid tripId, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<MarkerDto>>($"api/trips/{tripId}/markers", ct);
+
+    private Task<ApiResult<T>> GetAsync<T>(string route, CancellationToken ct)
+        where T : class =>
+        SendAsync<T>(new HttpRequestMessage(HttpMethod.Get, route), ct);
 
     private Task<ApiResult<T>> PostAsync<T>(string route, object body, CancellationToken ct)
         where T : class =>

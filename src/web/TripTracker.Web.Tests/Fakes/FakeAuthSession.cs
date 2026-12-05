@@ -8,7 +8,9 @@ internal sealed class FakeAuthSession : IAuthSession
 
     public List<string> SignIns { get; } = [];
 
-    public Task<string?> GetAccessTokenAsync() => Task.FromResult<string?>(null);
+    public string? AccessToken { get; set; }
+
+    public Task<string?> GetAccessTokenAsync() => Task.FromResult(AccessToken);
 
     public Task<bool> SignInAsync(string accessToken)
     {

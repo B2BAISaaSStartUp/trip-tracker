@@ -46,6 +46,19 @@ public sealed class TripsPageTests : IAsyncLifetime
     }
 
     [Fact]
+    public void Trips_Loaded_LinksEveryTitleToItsPage()
+    {
+        var lviv = TestTrips.Trip("Lviv", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 9));
+        _api.TripResults.Enqueue(Success(TestTrips.Page(1, lviv)));
+
+        var page = _context.Render<Trips>();
+
+        var link = page.Find("tbody td a");
+        Assert.Equal("Lviv", link.TextContent.Trim());
+        Assert.Equal($"trips/{lviv.Id}", link.GetAttribute("href"));
+    }
+
+    [Fact]
     public void Trips_MoreThanOnePage_SaysHowManyAreShown()
     {
         _api.TripResults.Enqueue(Success(TestTrips.Page(

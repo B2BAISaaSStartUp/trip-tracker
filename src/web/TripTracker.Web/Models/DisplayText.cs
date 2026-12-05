@@ -1,0 +1,71 @@
+using System.Globalization;
+using TripTracker.SharedKernel.TripTracker.Markers;
+using TripTracker.SharedKernel.TripTracker.Trips;
+
+namespace TripTracker.Web.Models;
+
+/// <summary>How values are written on screen. The UI is English, so nothing follows the browser's language.</summary>
+public static class DisplayText
+{
+    /// <summary>A date such as <c>1 Jul 2026</c>.</summary>
+    public static string Date(DateOnly date) => date.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>How many days a trip lasts, both its first and last day included.</summary>
+    public static string Days(DateOnly start, DateOnly end)
+    {
+        var days = end.DayNumber - start.DayNumber + 1;
+        return days == 1 ? "1 day" : string.Create(CultureInfo.InvariantCulture, $"{days} days");
+    }
+
+    /// <summary>A route length such as <c>12.35 km</c>.</summary>
+    public static string Distance(double kilometers) => string.Create(CultureInfo.InvariantCulture, $"{kilometers:0.00} km");
+
+    /// <summary>
+    /// A recorded time such as <c>2 d 3 h</c>, <c>1 h 35 min</c>, <c>12 min</c> or <c>under 1 min</c>, worded like the
+    /// mobile app.
+    /// </summary>
+    public static string RecordedTime(long seconds)
+    {
+        var total = seconds / 60;
+        if (total < 1)
+        {
+            return "under 1 min";
+        }
+
+        var days = total / (24 * 60);
+        var hours = total % (24 * 60) / 60;
+        var minutes = total % 60;
+        if (days > 0)
+        {
+            return hours == 0
+                ? string.Create(CultureInfo.InvariantCulture, $"{days} d")
+                : string.Create(CultureInfo.InvariantCulture, $"{days} d {hours} h");
+        }
+
+        if (hours == 0)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{minutes} min");
+        }
+
+        return minutes == 0
+            ? string.Create(CultureInfo.InvariantCulture, $"{hours} h")
+            : string.Create(CultureInfo.InvariantCulture, $"{hours} h {minutes} min");
+    }
+
+    /// <summary>What is said about a marker besides its name: its category and the day it was visited.</summary>
+    public static string MarkerDetails(MarkerCategory category, DateOnly? visitDate) =>
+        $"{category} · {VisitDate(visitDate)}";
+
+    /// <summary>A visit date as <c>yyyy-MM-dd</c>, as the API writes it.</summary>
+    public static string VisitDate(DateOnly? date) =>
+        date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "no visit date";
+
+    /// <summary>The name of an access level (FR-19).</summary>
+    public static string Access(TripAccessLevel level) => level switch
+    {
+        TripAccessLevel.Private => "Private",
+        TripAccessLevel.ByLink => "By link",
+        TripAccessLevel.Public => "Public",
+        _ => "Unknown",
+    };
+}

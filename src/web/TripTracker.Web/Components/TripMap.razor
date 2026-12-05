@@ -1,0 +1,62 @@
+@implements IAsyncDisposable
+@inject IMapRenderer Renderer
+
+@if (_failed)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-4" role="status">The map could not be shown.</MudAlert>
+}
+
+<div class="trip-map" @ref="_container" role="region" aria-label="Map of the trip" hidden="@_failed"></div>
+
+@code {
+    private ElementReference _container;
+    private IAsyncDisposable? _map;
+    private bool _failed;
+    private bool _disposed;
+
+    /// <summary>The route to draw, in order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MapPoint> Route { get; set; } = [];
+
+    /// <summary>The markers to put on the map.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MapMarker> Markers { get; set; } = [];
+
+    // The map is drawn once. A page with other data creates another component (see @key there).
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        var map = await Renderer.RenderAsync(_container, Route, Markers);
+        if (_disposed)
+        {
+            // The page was left while the map was being drawn.
+            if (map is not null)
+            {
+                await map.DisposeAsync();
+            }
+
+            return;
+        }
+
+        _map = map;
+        if (map is null)
+        {
+            _failed = true;
+            StateHasChanged();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_map is { } map)
+        {
+            _map = null;
+            await map.DisposeAsync();
+        }
+    }
+}

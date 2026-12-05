@@ -30,6 +30,40 @@ h1:focus {
   overflow-wrap: anywhere;
 }
 
+/* The facts of a trip stand side by side on a wide screen and wrap one under another on a narrow one. */
+.trip-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  margin: 0 0 24px;
+}
+
+.trip-facts dt {
+  font-size: 0.875rem;
+  color: var(--mud-palette-text-secondary);
+}
+
+.trip-facts dd {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+/* The map is as wide as the page. Its own stacking context keeps the high z-indexes of Leaflet below the app bar and
+   the drawer. */
+.trip-map {
+  width: 100%;
+  height: clamp(280px, 60vh, 560px);
+  position: relative;
+  isolation: isolate;
+  border-radius: 4px;
+}
+
+/* Keeps the line breaks the author typed. */
+.trip-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .app-loading {
   padding: 24px;
   font-family: Helvetica, Arial, sans-serif;

@@ -26,11 +26,11 @@
 | Область | Потрібні | Виконано | Частково | Не розпочато | Не потрібні (—) |
 | --- | --- | --- | --- | --- | --- |
 | Сервер | 21 | 16 | 2 | 3 | 1 |
-| Веб-клієнт | 12 | 2 | 2 | 8 | 10 |
+| Веб-клієнт | 12 | 3 | 3 | 6 | 10 |
 | Мобільний застосунок | 21 | 5 | 3 | 13 | 1 |
-| **Загалом** | 22 | 4 | 15 | 3 | 0 |
+| **Загалом** | 22 | 5 | 14 | 3 | 0 |
 
-Серверна частина випереджає клієнти: сервер виконує свою частину 16 із 21 потрібних йому FR, веб-клієнт — 2 із 12, мобільний застосунок — 5 із 21. Повністю, тобто в усіх потрібних клієнтах, виконано 4 FR із 22, хоча для багатьох інших серверна частина вже є.
+Серверна частина випереджає клієнти: сервер виконує свою частину 16 із 21 потрібних йому FR, веб-клієнт — 3 із 12, мобільний застосунок — 5 із 21. Повністю, тобто в усіх потрібних клієнтах, виконано 5 FR із 22, хоча для багатьох інших серверна частина вже є.
 
 Ці показники рахують вимоги, а не обсяг роботи: FR різні за складністю. «Виконано» для сервера означає, що його частину реалізовано в коді; це не підтверджує роботу з реальною базою даних і не виключає обмежень, наведених у примітках нижче та в розділі «[Чого тести не покривають](#чого-тести-не-покривають)».
 
@@ -46,10 +46,10 @@
 | FR-06 | Створення подорожі | виконано | — | виконано | виконано | У застосунку спільна форма створення та зміни. Зі справжнім сервером і на пристрої не перевірено |
 | FR-07 | Редагування й видалення | виконано | — | виконано | виконано | Видалення в застосунку питає підтвердження; подорож, маршрут якої записується, видалити не можна. Зі справжнім сервером і на пристрої не перевірено |
 | FR-08 | Список подорожей | виконано | частково | частково | частково | Веб: 20 найновіших без пошуку й сортування. Мобільний: до 100 найновіших без пошуку й сортування, типово демо-дані, без входу |
-| FR-09 | Інтерактивна карта | — | не розпочато | частково | частково | Є карта OpenStreetMap із жестами; супутникового шару немає |
+| FR-09 | Інтерактивна карта | — | частково | частково | частково | Мобільний: карта OpenStreetMap із жестами. Веб: карта OpenStreetMap (Leaflet) на сторінці подорожі зі спрощеним маршрутом і позначками. Супутникового шару немає в обох клієнтах. Карту веб-клієнта в браузері, завантаження Leaflet і ширину 360–1920 px не перевірено |
 | FR-10 | Ручна побудова маршруту | не розпочато | — | не розпочато | не розпочато | Record point записує поточну позицію, а не точку, вибрану на карті |
 | FR-11 | Запис маршруту за GPS | виконано | — | виконано | виконано | Start/Stop, фоновий запис через Foreground Service (`geolocator`), точка не рідше ніж кожні 50 м, відкидання похибки понад 150 м, синхронізація кожні 5 хв і після Stop, потім `track/finish` (спрощення 50 м). Зі справжнім сервером і на пристрої не перевірено |
-| FR-12 | Статистика маршруту | виконано | не розпочато | виконано | частково | Сервер: `track/summary` (довжина в км, перша й остання точка). Застосунок показує довжину й час у русі (без перерв) з `track/summary` на карті й у деталях подорожі, а також тривалість подорожі в днях за її датами; веб довжини не показує |
+| FR-12 | Статистика маршруту | виконано | виконано | виконано | виконано | Сервер: `track/summary` повертає `distanceKm`, `pointCount`, `startedAt`, `endedAt`, `movingSeconds`. Застосунок показує довжину й час у русі (без перерв) з `track/summary` на карті й у деталях подорожі, а також тривалість подорожі в днях за її датами. Веб на сторінці подорожі показує довжину, кількість точок, час у русі та тривалість у днях за датами; із запущеним сервером у браузері це не перевірено |
 | FR-13 | Загальна карта | не розпочато | не розпочато | не розпочато | не розпочато | |
 | FR-14 | Створення позначки | виконано | — | не розпочато | частково | Застосунок лише показує позначки (категорії й дата відвідування вже читаються з API) |
 | FR-15 | Редагування позначки | виконано | — | не розпочато | частково | |
@@ -59,7 +59,7 @@
 | FR-19 | Рівні доступу | виконано | — | виконано | виконано | У застосунку зміна рівня й «Copy link» для By link; скопійоване посилання відкриється лише після TT-37 (веб-сторінки `/shared/{token}` ще немає). Зі справжнім сервером і на пристрої не перевірено |
 | FR-20 | Перегляд за посиланням | виконано | не розпочато | не розпочато | частково | Фото HEIC гість не отримує: оригінал лише для автора, мініатюри немає |
 | FR-21 | Адмін-панель | виконано | не розпочато | — | частково | Скарг немає; доступно лише через API |
-| FR-22 | Веб-доступ | виконано | частково | частково | частково | Веб показує лише список подорожей; у застосунку без входу синхронізувати дані користувача не можна |
+| FR-22 | Веб-доступ | виконано | частково | частково | частково | Веб показує список подорожей і сторінку подорожі (дані, довжина й тривалість, маршрут і позначки на карті, список позначок); фото не показує. Карту веб-клієнта в браузері не перевірено. У застосунку без входу синхронізувати дані користувача не можна |
 
 Загалом не розпочато FR-03, FR-10 та FR-13.
 
@@ -77,10 +77,10 @@
 | FR-06 | Trips | `POST /api/trips` | `TripServiceTests`, `TripTests` |
 | FR-07 | Trips, Photos, Tracking, Markers | `PUT /api/trips/{id}`, `DELETE /api/trips/{id}` | `TripServiceTests`, `TripDeleteConflictTests`, `TripOwnerChangeConflictTests`, `PhotoChangeTests`, `TrackingServiceTests`, `MarkerServiceTests` |
 | FR-08 | Trips | `GET /api/trips` | `TripServiceTests`, `TripListValidationTests`, `TripsDbContextTests`, `TripsPageTests`, `ApiClientTests`, `trips_screen_test.dart`, `http_api_client_test.dart` |
-| FR-09 | клієнти | — | — |
+| FR-09 | клієнти | — | `TripDetailsPageTests`, `TripMapTests`, `LeafletMapRendererTests` (без виконання JavaScript) |
 | FR-10 | — | — | — |
 | FR-11 | Tracking | `POST /api/trips/{tripId}/track/points`, `POST /api/trips/{tripId}/track/finish` | `TrackingServiceTests`, `RouteFinishTests`, `RouteGeometryTests`, `TrackPointTests`, `TrackingDbContextTests`, `TrackingMigrationsTests`, `track_point_buffer_test.dart`, `track_point_filter_test.dart`, `track_recorder_test.dart`, `http_api_client_test.dart` |
-| FR-12 | Tracking, клієнти | `GET /api/trips/{tripId}/track/summary` | `RouteFinishTests`, `RouteGeometryTests`, `http_api_client_test.dart`, `route_summary_test.dart`, `trip_details_screen_test.dart` |
+| FR-12 | Tracking, клієнти | `GET /api/trips/{tripId}/track/summary` | `RouteFinishTests`, `RouteGeometryTests`, `http_api_client_test.dart`, `route_summary_test.dart`, `trip_details_screen_test.dart`, `TripDetailsPageTests`, `ApiClientTripDetailsTests`, `DisplayTextTests` |
 | FR-13 | — | — | — |
 | FR-14 | Markers | `POST /api/trips/{tripId}/markers` | `MarkerServiceTests`, `MarkerContractTests`, `MarkerTests`, `MarkersDbContextTests`, `MarkersMigrationsTests` |
 | FR-15 | Markers, Photos | `PUT`, `DELETE /api/trips/{tripId}/markers/{markerId}` | `MarkerServiceTests`, `MarkerTests` |
@@ -90,7 +90,7 @@
 | FR-19 | Trips | `PUT /api/trips/{id}/access-level` | `TripServiceTests`, `TripAccessTests`, `TripTests` |
 | FR-20 | Trips, Tracking, Markers, Photos | `GET /api/trips/shared/{shareToken}`, `GET /api/trips/{tripId}/track`, `GET /api/trips/{tripId}/markers`, `GET /api/trips/{tripId}/photos` та файли фото | `TripAccessTests`, `TripServiceTests`, `TrackingServiceTests`, `MarkerServiceTests`, `PhotoReadTests` |
 | FR-21 | Administration, Identity, Trips, Photos | `GET /api/admin/users`; `PUT`, `DELETE /api/admin/users/{userId}/block`; `GET /api/admin/trips`; `PUT`, `DELETE /api/admin/trips/{tripId}/hidden`; `GET /api/admin/statistics` | `AdminUserTests`, `AdminTripTests`, `AdminStatisticsTests`, `AdminControllerTests`, `UserDirectoryTests`, `UserManagementTests`, `BlockReliabilityTests`, `TripModerationTests`, `TripModerationQueryTests`, `TripModerationConflictTests`, `PhotoStorageUsageTests`, `PhotosStorageStatisticsSourceTests` |
-| FR-22 | Identity, Trips, Tracking, Markers, Photos | вхід і ендпоінти читання з FR-08, FR-18 та FR-20 | `LoginPageTests`, `TripsPageTests`, `ApiClientTests`, `BearerTokenHandlerTests`, `JwtAuthenticationStateProviderTests`, `JwtReaderTests` |
+| FR-22 | Identity, Trips, Tracking, Markers, Photos | вхід і ендпоінти читання з FR-08, FR-18 та FR-20 | `LoginPageTests`, `TripsPageTests`, `ApiClientTests`, `BearerTokenHandlerTests`, `JwtAuthenticationStateProviderTests`, `JwtReaderTests`, `TripDetailsPageTests`, `ApiClientTripDetailsTests` |
 
 ### Чого тести не покривають
 
