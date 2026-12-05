@@ -58,6 +58,10 @@ jobs:
       - name: Test
         run: dotnet test "$SOLUTION" --no-build --configuration Release --logger trx --results-directory TestResults --collect "Code Coverage;Format=cobertura" --settings tests/coverage.runsettings
 
+      # NFR-19: fails the job below the threshold set in the script. The result goes to the log and the job summary.
+      - name: Check line coverage
+        run: python3 .github/scripts/check_coverage.py TestResults
+
       # Uploaded after a passing run too, so that the coverage reports can always be looked at.
       - name: Upload test results
         if: ${{ !cancelled() }}
