@@ -70,10 +70,11 @@ class _FlakyApiClient implements ApiClient {
       throw UnimplementedError();
 }
 
-Widget _host(ApiClient api, {void Function(Trip, int)? onTripSelected, bool isDemo = false}) => MaterialApp(
+Widget _host(ApiClient api, {void Function(Trip, int)? onTripSelected, bool isDemo = false, int revision = 0}) =>
+    MaterialApp(
       theme: AppTheme.dark(),
       home: Scaffold(
-        body: TripsScreen(api: api, isDemo: isDemo, onTripSelected: onTripSelected ?? (_, _) {}),
+        body: TripsScreen(api: api, isDemo: isDemo, revision: revision, onTripSelected: onTripSelected ?? (_, _) {}),
       ),
     );
 
@@ -159,6 +160,20 @@ void main() {
 
     expect(find.byKey(const ValueKey('trip-title')), findsNothing);
     expect(api.trips, hasLength(3));
+  });
+
+  testWidgets('the list is loaded again when its revision changes', (tester) async {
+    final api = FakeApiClient(delay: Duration.zero);
+    await tester.pumpWidget(_host(api));
+    await tester.pumpAndSettle();
+
+    // As if the trip had been deleted on its own screen.
+    api.trips.removeWhere((t) => t.id == FakeApiClient.lvivId);
+    await tester.pumpWidget(_host(api, revision: 1));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lviv weekend'), findsNothing);
+    expect(find.text('Carpathians hike'), findsOneWidget);
   });
 
   testWidgets('tapping a card selects that trip', (tester) async {

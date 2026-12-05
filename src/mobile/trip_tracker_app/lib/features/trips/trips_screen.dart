@@ -17,6 +17,7 @@ class TripsScreen extends StatefulWidget {
     required this.onTripSelected,
     this.isDemo = false,
     this.onAccount,
+    this.revision = 0,
   });
 
   final ApiClient api;
@@ -30,6 +31,9 @@ class TripsScreen extends StatefulWidget {
   /// Opens the account sheet (sign out, switch between demo data and the real API). No button when null.
   final VoidCallback? onAccount;
 
+  /// A new number makes the list load again: a trip was changed or deleted elsewhere.
+  final int revision;
+
   @override
   State<TripsScreen> createState() => _TripsScreenState();
 }
@@ -41,6 +45,14 @@ class _TripsScreenState extends State<TripsScreen> {
   void initState() {
     super.initState();
     _trips = widget.api.getMyTrips();
+  }
+
+  @override
+  void didUpdateWidget(TripsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.revision != widget.revision) {
+      _reload();
+    }
   }
 
   Future<void> _reload() {

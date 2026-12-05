@@ -40,5 +40,6 @@ Future<void> main() async {
     auth: live,
     buffer: await SqliteTrackPointBuffer.open(),
     location: GeolocatorLocationService(),
+    webBaseUrl: config.webBaseUrl,
   ));
 }
