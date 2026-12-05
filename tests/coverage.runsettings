@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Settings of the built-in "Code Coverage" collector for the server tests: only the production code is measured.
+  Used by CI and, for the same number, locally: see .github/scripts/check_coverage.py.
+-->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="Code Coverage">
+        <Configuration>
+          <IncludeTestAssembly>False</IncludeTestAssembly>
+          <CodeCoverage>
+            <ModulePaths>
+              <Include>
+                <ModulePath>.*TripTracker\.[^\\/]*\.dll$</ModulePath>
+              </Include>
+            </ModulePaths>
+            <!-- Generated EF Core migrations. Both separators: CI runs on Linux, developers also on Windows. -->
+            <Sources>
+              <Exclude>
+                <Source>.*[\\/]Migrations[\\/].*</Source>
+              </Exclude>
+            </Sources>
+          </CodeCoverage>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>
