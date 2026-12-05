@@ -205,6 +205,7 @@ void main() {
           'pointCount': 87,
           'startedAt': '2026-07-12T09:00:00+00:00',
           'endedAt': '2026-07-12T11:30:00+00:00',
+          'movingSeconds': 8100,
         }));
       }),
     );
@@ -217,6 +218,7 @@ void main() {
     expect(summary.startedAt, DateTime.utc(2026, 7, 12, 9));
     expect(summary.endedAt, DateTime.utc(2026, 7, 12, 11, 30));
     expect(summary.distanceLabel, '4.2 km');
+    expect(summary.durationLabel, '2 h 15 min');
   });
 
   test('getRouteSummary of an empty route has no times', () async {

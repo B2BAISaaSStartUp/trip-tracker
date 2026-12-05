@@ -106,15 +106,17 @@ internal sealed class TrackingService : ITrackingService, ITrackingTripCleanup
         var points = await _repository.ListByTripAsync(tripId, ct);
         if (points.Count == 0)
         {
-            return new TrackSummaryDto(0, 0, null, null);
+            return new TrackSummaryDto(0, 0, null, null, 0);
         }
 
         var meters = RouteGeometry.LengthMeters(points.Select(p => (p.Latitude, p.Longitude)).ToList());
+        var moving = RouteGeometry.MovingTime(points.Select(p => (p.Latitude, p.Longitude, p.RecordedAt)).ToList());
         return new TrackSummaryDto(
             Math.Round(meters / 1000, 3),
             points.Count,
             points[0].RecordedAt,
-            points[^1].RecordedAt);
+            points[^1].RecordedAt,
+            (long)moving.TotalSeconds);
     }
 
     public async Task<UnitResult<Error>> FinishRecordingAsync(Guid tripId, CancellationToken ct)

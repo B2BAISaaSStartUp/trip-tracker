@@ -65,6 +65,51 @@ class _OfflineApi extends FakeApiClient {
       throw const ApiException('Cannot reach the server. Check the connection and try again.');
 }
 
+/// The server rejects the point with id [rejectedId] and stores the rest.
+class _RejectingApi extends FakeApiClient {
+  _RejectingApi(this.rejectedId) : super(delay: Duration.zero);
+
+  final String rejectedId;
+
+  @override
+  Future<UploadResult> uploadTrackPoints(String tripId, List<TrackPoint> points) async {
+    final valid = [for (final p in points) if (p.clientPointId != rejectedId) p];
+    final stored = await super.uploadTrackPoints(tripId, valid);
+    final index = points.indexWhere((p) => p.clientPointId == rejectedId);
+    return UploadResult(
+      received: points.length,
+      stored: stored.stored,
+      duplicates: stored.duplicates,
+      rejected: [
+        if (index >= 0)
+          RejectedPoint(
+            index: index,
+            clientPointId: rejectedId,
+            code: 'tracking.point.time.in.future',
+            message: 'RecordedAt must not be in the future',
+          ),
+      ],
+    );
+  }
+}
+
+/// The first upload reaches the server, but its answer is lost; later uploads work.
+class _LostAnswerApi extends FakeApiClient {
+  _LostAnswerApi() : super(delay: Duration.zero);
+
+  bool _lost = false;
+
+  @override
+  Future<UploadResult> uploadTrackPoints(String tripId, List<TrackPoint> points) async {
+    final result = await super.uploadTrackPoints(tripId, points);
+    if (!_lost) {
+      _lost = true;
+      throw const ApiException('Cannot reach the server. Check the connection and try again.');
+    }
+    return result;
+  }
+}
+
 /// A position [north] meters north of a fixed start, [second] seconds after 9:00.
 GeoPosition _at(double north, {double accuracy = 5, int second = 0}) => GeoPosition(
       latitude: 50.45 + north / _metersPerDegree,
@@ -118,6 +163,58 @@ void main() {
     expect(r.track, hasLength(3));
     expect(r.skipped, 2);
     r.dispose();
+  });
+
+  test('every accepted point is in the buffer before any network request', () async {
+    final r = recorder()..start(_trip);
+    location.controller
+      ..add(_at(0))
+      ..add(_at(100, second: 10));
+    await _settle();
+
+    expect(await buffer.count(tripId: _trip), 2);
+    expect(api.uploaded, isEmpty);
+    expect(api.finished, isEmpty);
+    r.dispose();
+  });
+
+  test('a point the server rejects does not hold back the others', () async {
+    final rejecting = _RejectingApi('p1');
+    final r = recorder(using: rejecting)..start(_trip);
+    location.controller
+      ..add(_at(0))
+      ..add(_at(100, second: 10))
+      ..add(_at(200, second: 20));
+    await _settle();
+
+    final report = await r.stop();
+
+    expect(report.ok, isTrue);
+    expect(report.stored, 2);
+    expect(report.rejected, 1);
+    expect(rejecting.uploaded.keys, unorderedEquals(['p0', 'p2']));
+    expect(rejecting.finished, [_trip]);
+    expect(await buffer.count(), 0);
+  });
+
+  test('resending after a lost answer does not store a point twice', () async {
+    final lost = _LostAnswerApi();
+    final r = recorder(using: lost)..start(_trip);
+    location.controller
+      ..add(_at(0))
+      ..add(_at(100, second: 10));
+    await _settle();
+
+    final firstTry = await r.stop();
+    final retry = await r.sync(_trip, finish: true);
+
+    expect(firstTry.ok, isFalse);
+    expect(retry.stored, 0);
+    expect(retry.duplicates, 2);
+    expect(retry.finished, isTrue);
+    expect(lost.uploaded, hasLength(2));
+    expect(lost.routes[_trip], hasLength(2));
+    expect(await buffer.count(), 0);
   });
 
   test('stop sends every buffered point in batches and finishes the route', () async {

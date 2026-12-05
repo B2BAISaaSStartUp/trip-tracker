@@ -192,8 +192,20 @@ class FakeApiClient implements ApiClient {
     }
 
     var meters = 0.0;
+    var moving = Duration.zero;
     for (var i = 1; i < route.length; i++) {
-      meters += distanceMeters(route[i - 1].latitude, route[i - 1].longitude, route[i].latitude, route[i].longitude);
+      final leg = distanceMeters(route[i - 1].latitude, route[i - 1].longitude, route[i].latitude, route[i].longitude);
+      meters += leg;
+
+      // The server's rule for time on the move: short gaps count, long ones only at walking speed or faster.
+      final gap = route[i].recordedAt.difference(route[i - 1].recordedAt);
+      if (gap <= Duration.zero) {
+        continue;
+      }
+      final hours = gap.inMilliseconds / Duration.millisecondsPerHour;
+      if (gap <= RouteSummary.maxGapWithoutPause || leg / 1000 / hours >= RouteSummary.minMovingSpeedKmh) {
+        moving += gap;
+      }
     }
 
     return RouteSummary(
@@ -201,6 +213,7 @@ class FakeApiClient implements ApiClient {
       pointCount: route.length,
       startedAt: route.first.recordedAt,
       endedAt: route.last.recordedAt,
+      movingSeconds: moving.inSeconds,
     );
   }
 

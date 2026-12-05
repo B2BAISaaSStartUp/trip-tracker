@@ -25,6 +25,22 @@ void main() {
     expect(summary.startedAt, DateTime.utc(2026, 8, 1, 10));
   });
 
+  test('in the demo, the night between two recordings is not time on the move', () async {
+    final api = FakeApiClient(delay: Duration.zero);
+    TrackPoint at(String id, double latitude, DateTime time) =>
+        TrackPoint(clientPointId: id, tripId: FakeApiClient.odesaId, latitude: latitude, longitude: 30.73, recordedAt: time);
+
+    await api.uploadTrackPoints(FakeApiClient.odesaId, [
+      at('a', 46.480, DateTime.utc(2026, 8, 1, 10)),
+      at('b', 46.483, DateTime.utc(2026, 8, 1, 10, 5)),
+      at('c', 46.484, DateTime.utc(2026, 8, 2, 9)),
+      at('d', 46.487, DateTime.utc(2026, 8, 2, 9, 5)),
+    ]);
+
+    final summary = await api.getRouteSummary(FakeApiClient.odesaId);
+    expect(summary.duration, const Duration(minutes: 10));
+  });
+
   test('the demo route lists are not shared between clients', () async {
     final first = FakeApiClient(delay: Duration.zero);
     await first.uploadTrackPoints(FakeApiClient.odesaId, [_point('a', 46.48, 0)]);

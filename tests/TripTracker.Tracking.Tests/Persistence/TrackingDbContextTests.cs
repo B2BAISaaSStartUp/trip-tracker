@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Npgsql;
 using TripTracker.Tracking.Domain;
 using TripTracker.Tracking.Persistence;
 
@@ -119,6 +121,78 @@ public class TrackingDbContextTests
         await using var reader = NewInMemoryContext(name);
         var simplified = await new TrackPointRepository(reader).ListSimplifiedByTripAsync(trip, CancellationToken.None);
         Assert.Equal(first.Id, Assert.Single(simplified).Id);
+    }
+
+    /// <summary>
+    /// Plays an overlapping upload: before this context's insert reaches the database, <paramref name="otherRequest"/>
+    /// stores some of the same points, and PostgreSQL answers with a unique key violation (23505).
+    /// </summary>
+    private sealed class OverlappingUpload(Func<Task> otherRequest, int conflicts = 1) : SaveChangesInterceptor
+    {
+        private int _left = conflicts;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (_left-- <= 0)
+            {
+                return result;
+            }
+
+            await otherRequest();
+            throw new DbUpdateException(
+                "duplicate key",
+                new PostgresException("duplicate key value violates unique constraint", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation));
+        }
+    }
+
+    private static TrackingDbContext NewInMemoryContext(string name, IInterceptor interceptor) =>
+        new(new DbContextOptionsBuilder<TrackingDbContext>().UseInMemoryDatabase(name).AddInterceptors(interceptor).Options);
+
+    // TT-27: two uploads of the same batch overlap; the loser checks again and stores only what is still missing.
+    [Fact]
+    public async Task AddNew_WhenAnotherUploadStoresTheSamePointFirst_RetriesAndStoresTheRest()
+    {
+        var name = Guid.NewGuid().ToString();
+        var trip = Guid.NewGuid();
+        var shared = Guid.NewGuid();
+        var mine = NewPoint(trip, shared);
+        var onlyMine = NewPoint(trip, minute: 1);
+
+        var interceptor = new OverlappingUpload(async () =>
+        {
+            await using var other = NewInMemoryContext(name);
+            other.TrackPoints.Add(NewPoint(trip, shared));
+            await other.SaveChangesAsync();
+        });
+
+        await using (var db = NewInMemoryContext(name, interceptor))
+        {
+            var added = await new TrackPointRepository(db).AddNewAsync(trip, [mine, onlyMine], CancellationToken.None);
+            Assert.Equal(1, added);
+        }
+
+        await using var reader = NewInMemoryContext(name);
+        var route = await new TrackPointRepository(reader).ListByTripAsync(trip, CancellationToken.None);
+        Assert.Equal(2, route.Count);
+        Assert.Single(route, p => p.ClientPointId == shared);
+        Assert.Contains(route, p => p.Id == onlyMine.Id);
+    }
+
+    // One retry is the limit: a conflict that happens again is not hidden.
+    [Fact]
+    public async Task AddNew_WhenTheConflictRepeats_Throws()
+    {
+        var name = Guid.NewGuid().ToString();
+        var trip = Guid.NewGuid();
+        var interceptor = new OverlappingUpload(() => Task.CompletedTask, conflicts: 2);
+
+        await using var db = NewInMemoryContext(name, interceptor);
+
+        await Assert.ThrowsAsync<DbUpdateException>(() =>
+            new TrackPointRepository(db).AddNewAsync(trip, [NewPoint(trip)], CancellationToken.None));
     }
 
     [Fact]
