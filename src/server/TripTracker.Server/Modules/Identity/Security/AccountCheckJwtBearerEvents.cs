@@ -24,6 +24,14 @@ internal sealed class AccountCheckJwtBearerEvents : JwtBearerEvents
         _accounts = accounts;
     }
 
+    public override Task Challenge(JwtBearerChallengeContext context)
+    {
+        // The handler's description is text from the validation exception (expiry time, expected issuer or audience).
+        // The header keeps error="invalid_token", which is all a client needs; the reason is in the server log.
+        context.ErrorDescription = null;
+        return base.Challenge(context);
+    }
+
     public override async Task TokenValidated(TokenValidatedContext context)
     {
         var subject = context.Principal?.FindFirst("sub")?.Value;
