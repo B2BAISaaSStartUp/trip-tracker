@@ -56,11 +56,11 @@ public class TripServiceTests
     }
 
     [Fact]
-    public async Task Create_WhenNotSignedIn_IsForbidden()
+    public async Task Create_WhenNotSignedIn_IsUnauthorized()
     {
         var result = await _bed.Service.CreateAsync(NewTrip(), CancellationToken.None);
 
-        Assert.Equal(ErrorType.FORBIDDEN, result.Error.Type);
+        Assert.Equal((ErrorType.UNAUTHORIZED, "trip.user.not.authenticated"), (result.Error.Type, result.Error.Code));
     }
 
     [Fact]
@@ -373,11 +373,34 @@ public class TripServiceTests
     }
 
     [Fact]
-    public async Task List_WhenNotSignedIn_IsForbidden()
+    public async Task List_WhenNotSignedIn_IsUnauthorized()
     {
         var result = await _bed.Service.ListAsync(new ListTripsQuery(), CancellationToken.None);
 
-        Assert.Equal(ErrorType.FORBIDDEN, result.Error.Type);
+        Assert.Equal((ErrorType.UNAUTHORIZED, "trip.user.not.authenticated"), (result.Error.Type, result.Error.Code));
+    }
+
+    [Theory]
+    [InlineData(TripAccessLevel.Public, ErrorType.UNAUTHORIZED, "trip.user.not.authenticated")]
+    [InlineData(TripAccessLevel.Private, ErrorType.NOT_FOUND, "trip.not.found")]
+    public async Task Change_WhenNotSignedIn_IsRefusedAndTripUnchanged(
+        TripAccessLevel level,
+        ErrorType type,
+        string code)
+    {
+        var trip = _bed.SeedTrip(TripsTestBed.Owner, level: level);
+        var title = trip.Title.Value;
+
+        var update = await _bed.Service.UpdateAsync(trip.Id, NewUpdate(), CancellationToken.None);
+        var access = await _bed.Service.ChangeAccessLevelAsync(trip.Id, TripAccessLevel.ByLink, CancellationToken.None);
+        var delete = await _bed.Service.DeleteAsync(trip.Id, CancellationToken.None);
+
+        Assert.All(
+            new[] { update.Error, access.Error, delete.Error },
+            error => Assert.Equal((type, code), (error.Type, error.Code)));
+        Assert.Equal(title, trip.Title.Value);
+        Assert.Equal(level, trip.AccessLevel);
+        Assert.Contains(_bed.Repository.All, t => t.Id == trip.Id);
     }
 
     private sealed class RecordingHook : ITripDeletionHook

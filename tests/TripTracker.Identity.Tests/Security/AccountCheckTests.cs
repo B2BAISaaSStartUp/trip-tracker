@@ -227,19 +227,70 @@ public class AccountCheckTests : IDisposable
         Assert.Equal(0, loaded);
     }
 
+    private Task<(int Status, string Header)> Challenge(string token) =>
+        InRequest(token, async context =>
+        {
+            await context.ChallengeAsync(JwtBearerDefaults.AuthenticationScheme);
+            return (context.Response.StatusCode, context.Response.Headers.WWWAuthenticate.ToString());
+        });
+
     [Fact]
     public async Task Challenge_AfterARejection_Answers401_WithoutSayingWhy()
     {
         var account = await Account();
         await _bed.Users.BlockAsync(account.User.Id, CancellationToken.None);
 
-        var (status, challenge) = await InRequest(account.AccessToken, async context =>
-        {
-            await context.ChallengeAsync(JwtBearerDefaults.AuthenticationScheme);
-            return (context.Response.StatusCode, context.Response.Headers.WWWAuthenticate.ToString());
-        });
+        var (status, header) = await Challenge(account.AccessToken);
 
         Assert.Equal(StatusCodes.Status401Unauthorized, status);
-        Assert.Equal("Bearer error=\"invalid_token\"", challenge);
+        Assert.Equal("Bearer error=\"invalid_token\"", header);
+    }
+
+    // The handler's default is to describe the failure with text taken from the validation exception.
+    [Theory]
+    [InlineData("expired")]
+    [InlineData("other key")]
+    [InlineData("other issuer")]
+    [InlineData("other audience")]
+    [InlineData("not a token")]
+    public async Task Challenge_ForAnUnusableToken_Answers401_WithoutSayingWhy(string flaw)
+    {
+        var (status, header) = await Challenge(UnusableToken(flaw));
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, status);
+        Assert.Equal("Bearer error=\"invalid_token\"", header);
+    }
+
+    [Fact]
+    public async Task Challenge_WithoutAToken_NamesOnlyTheScheme()
+    {
+        var (status, header) = await Challenge(string.Empty);
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, status);
+        Assert.Equal("Bearer", header);
+    }
+
+    private string UnusableToken(string flaw)
+    {
+        if (flaw == "not a token")
+        {
+            return "not-a-token";
+        }
+
+        var now = DateTime.UtcNow;
+        var expires = flaw == "expired" ? now.AddMinutes(-10) : now.AddMinutes(10);
+        var key = flaw == "other key" ? new string('x', 48) : _bed.Jwt.SigningKey;
+
+        return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = flaw == "other issuer" ? "someone-else" : _bed.Jwt.Issuer,
+            Audience = flaw == "other audience" ? "someone-else" : _bed.Jwt.Audience,
+            IssuedAt = now.AddMinutes(-20),
+            NotBefore = now.AddMinutes(-20),
+            Expires = expires,
+            SigningCredentials = new SigningCredentials(
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)),
+                SecurityAlgorithms.HmacSha256),
+        });
     }
 }

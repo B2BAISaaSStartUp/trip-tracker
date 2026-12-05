@@ -69,7 +69,29 @@ public class TripAccessTests
 
         var result = await Check(trip.Id, null, trip.ShareToken, TripAccessKind.Write);
 
-        Assert.Equal(ErrorType.FORBIDDEN, result.Error.Type);
+        Assert.Equal((ErrorType.UNAUTHORIZED, "trip.user.not.authenticated"), (result.Error.Type, result.Error.Code));
+    }
+
+    [Fact]
+    public async Task Write_ByGuestOnPublicTrip_IsUnauthorized()
+    {
+        var trip = _bed.SeedTrip(TripsTestBed.Owner, level: TripAccessLevel.Public);
+
+        var result = await Check(trip.Id, null, null, TripAccessKind.Write);
+
+        Assert.Equal((ErrorType.UNAUTHORIZED, "trip.user.not.authenticated"), (result.Error.Type, result.Error.Code));
+    }
+
+    [Theory]
+    [InlineData(TripAccessLevel.Private, true)]
+    [InlineData(TripAccessLevel.ByLink, false)]
+    public async Task Write_ByGuestOnInvisibleTrip_IsNotFound(TripAccessLevel level, bool withToken)
+    {
+        var trip = _bed.SeedTrip(TripsTestBed.Owner, level: level);
+
+        var result = await Check(trip.Id, null, withToken ? trip.ShareToken : null, TripAccessKind.Write);
+
+        Assert.Equal(ErrorType.NOT_FOUND, result.Error.Type);
     }
 
     [Theory]
@@ -127,8 +149,11 @@ public class TripAccessTests
         var guest = await Check(trip.Id, null, trip.ShareToken, TripAccessKind.Read);
         var stranger = await Check(trip.Id, TripsTestBed.Stranger, null, TripAccessKind.Read);
 
+        var guestWrite = await Check(trip.Id, null, trip.ShareToken, TripAccessKind.Write);
+
         Assert.True(owner.IsSuccess);
         Assert.Equal(ErrorType.NOT_FOUND, guest.Error.Type);
         Assert.Equal(ErrorType.NOT_FOUND, stranger.Error.Type);
+        Assert.Equal(ErrorType.NOT_FOUND, guestWrite.Error.Type);
     }
 }

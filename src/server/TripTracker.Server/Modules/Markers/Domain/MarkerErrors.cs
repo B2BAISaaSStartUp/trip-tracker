@@ -9,7 +9,7 @@ internal static class MarkerErrors
         Error.NotFound("marker.not.found", "Marker was not found");
 
     public static Error NotAuthenticated() =>
-        Error.Forbidden("marker.user.not.authenticated", "You must be signed in to do this");
+        Error.Unauthorized("marker.user.not.authenticated", "You must be signed in to do this");
 
     public static Error InvalidLatitude() =>
         Error.Validation("marker.latitude.invalid", "Latitude must be between -90 and 90", "Latitude");

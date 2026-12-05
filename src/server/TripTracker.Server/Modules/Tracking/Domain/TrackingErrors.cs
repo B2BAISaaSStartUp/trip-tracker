@@ -6,7 +6,7 @@ namespace TripTracker.Tracking.Domain;
 internal static class TrackingErrors
 {
     public static Error NotAuthenticated() =>
-        Error.Forbidden("tracking.user.not.authenticated", "You must be signed in to do this");
+        Error.Unauthorized("tracking.user.not.authenticated", "You must be signed in to do this");
 
     public static Error EmptyBatch() =>
         Error.Validation("tracking.batch.empty", "At least one point is required", "Points");

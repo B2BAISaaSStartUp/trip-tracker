@@ -33,13 +33,13 @@ public class MarkerServiceTests
     }
 
     [Fact]
-    public async Task Create_WhenNotSignedIn_IsForbidden()
+    public async Task Create_WhenNotSignedIn_IsUnauthorized()
     {
         _bed.User.SignOut();
 
         var result = await _bed.CreateAsync();
 
-        ErrorAssert.Fails(result, ErrorType.FORBIDDEN, "marker.user.not.authenticated");
+        ErrorAssert.Fails(result, ErrorType.UNAUTHORIZED, "marker.user.not.authenticated");
         Assert.Empty(_bed.Repository.All);
     }
 
@@ -59,6 +59,22 @@ public class MarkerServiceTests
         Assert.Equal("Cafe", result.Value.Title);
         Assert.Equal(MarkerCategory.Food, result.Value.Category);
         Assert.Equal(created.Value.CreatedAt.AddHours(1), result.Value.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task Update_WhenNotSignedIn_IsUnauthorized()
+    {
+        var created = await _bed.CreateAsync();
+        _bed.User.SignOut();
+
+        var result = await _bed.Service.UpdateAsync(
+            MarkersTestBed.Trip,
+            created.Value.Id,
+            MarkersTestBed.NewUpdate(),
+            CancellationToken.None);
+
+        ErrorAssert.Fails(result, ErrorType.UNAUTHORIZED, "marker.user.not.authenticated");
+        Assert.Equal("Old Town", _bed.Repository.All.Single().Title.Value);
     }
 
     [Fact]
@@ -127,14 +143,14 @@ public class MarkerServiceTests
     }
 
     [Fact]
-    public async Task Delete_WhenNotSignedIn_IsForbidden()
+    public async Task Delete_WhenNotSignedIn_IsUnauthorized()
     {
         var created = await _bed.CreateAsync();
         _bed.User.SignOut();
 
         var result = await _bed.Service.DeleteAsync(MarkersTestBed.Trip, created.Value.Id, CancellationToken.None);
 
-        ErrorAssert.Fails(result, ErrorType.FORBIDDEN, "marker.user.not.authenticated");
+        ErrorAssert.Fails(result, ErrorType.UNAUTHORIZED, "marker.user.not.authenticated");
         Assert.Empty(_bed.Hook.Calls);
         Assert.Single(_bed.Repository.All);
     }
