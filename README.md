@@ -233,7 +233,7 @@ dotnet tool install dotnet-reportgenerator-globaltool --tool-path TestResults/to
 ./TestResults/tools/reportgenerator "-reports:TestResults/web/**/*.cobertura.xml" "-targetdir:TestResults/report-web" "-reporttypes:Html;TextSummary" "-assemblyfilters:+TripTracker.Web"
 ```
 
-Відкрийте `index.html` або `Summary.txt` у `TestResults/report-server` чи `TestResults/report-web`. Вимірювання 01.12.2026: покриття рядків серверного коду — 78,7% (ціль NFR-19 — 70%), веб-клієнта — 80,4%. Контролери Auth, Trips, фото, маршруту й позначок та хуки Api тестами не покрито.
+Відкрийте `index.html` або `Summary.txt` у `TestResults/report-server` чи `TestResults/report-web`. Вимірювання 01.12.2026: покриття рядків серверного коду — 78,7% (ціль NFR-19 — 70%), веб-клієнта — 80,4%. Це вимірювання передує TT-38, який додав тести контролерів Auth, Trips, фото, маршруту й позначок та хуків Api: 05.12.2026 покриття збірки Api — 88,4% рядків.
 
 [CI](.github/workflows/ci.yml) збирає й тестує сервер і веб-клієнт, а для мобільного застосунку виконує аналіз і тести; покриття не збирає. Докладніше — у [тест-плані](docs/testing/test-plan.md).
 
