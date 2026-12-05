@@ -69,33 +69,33 @@
 
 | ID | Модулі | Ендпоінти | Тести |
 | --- | --- | --- | --- |
-| FR-01 | Identity | `POST /api/auth/register` | `AuthServiceTests`, `ApiClientTests`, `RegisterPageTests` |
-| FR-02 | Identity | `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me` | `AuthServiceTests`, `TokenServiceTests`, `AccountCheckTests`, `LoginPageTests`, `JwtAuthenticationStateProviderTests`, `BearerTokenHandlerTests` |
+| FR-01 | Identity | `POST /api/auth/register` | `AuthServiceTests`, `ApiClientTests`, `RegisterPageTests`, `AuthControllerTests` |
+| FR-02 | Identity | `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me` | `AuthServiceTests`, `TokenServiceTests`, `AccountCheckTests`, `LoginPageTests`, `JwtAuthenticationStateProviderTests`, `BearerTokenHandlerTests`, `AuthControllerTests` |
 | FR-03 | — | — | — |
-| FR-04 | Identity | `POST /api/auth/google` | `AuthServiceTests` (із підробленим перевіряльником токенів) |
+| FR-04 | Identity | `POST /api/auth/google` | `AuthServiceTests` (із підробленим перевіряльником токенів), `AuthControllerTests` |
 | FR-05 | Profile, Identity, Trips | `GET`, `PUT /api/profile`; `GET`, `PUT`, `DELETE /api/profile/avatar`; `GET /api/profile/statistics` | `ProfileServiceTests`, `ProfileAvatarTests`, `ProfileStatisticsTests`, `ValidatorTests`, `UserProfileTests`, `AvatarTests`, `ProfileDbContextTests`, `ProfileControllerTests`, `DisplayNameServiceTests`, `IdentityProfileAccountTests`, `TripsTripCountSourceTests` |
-| FR-06 | Trips | `POST /api/trips` | `TripServiceTests`, `TripTests` |
-| FR-07 | Trips, Photos, Tracking, Markers | `PUT /api/trips/{id}`, `DELETE /api/trips/{id}` | `TripServiceTests`, `TripDeleteConflictTests`, `TripOwnerChangeConflictTests`, `PhotoChangeTests`, `TrackingServiceTests`, `MarkerServiceTests` |
-| FR-08 | Trips | `GET /api/trips` | `TripServiceTests`, `TripListValidationTests`, `TripsDbContextTests`, `TripsPageTests`, `ApiClientTests`, `trips_screen_test.dart`, `http_api_client_test.dart` |
+| FR-06 | Trips | `POST /api/trips` | `TripServiceTests`, `TripTests`, `TripsControllerTests` |
+| FR-07 | Trips, Photos, Tracking, Markers | `PUT /api/trips/{id}`, `DELETE /api/trips/{id}` | `TripServiceTests`, `TripDeleteConflictTests`, `TripOwnerChangeConflictTests`, `PhotoChangeTests`, `TrackingServiceTests`, `MarkerServiceTests`, `TripsControllerTests`, `TripDeletionHookTests` |
+| FR-08 | Trips | `GET /api/trips` | `TripServiceTests`, `TripListValidationTests`, `TripsDbContextTests`, `TripsPageTests`, `ApiClientTests`, `trips_screen_test.dart`, `http_api_client_test.dart`, `TripsControllerTests` |
 | FR-09 | клієнти | — | `TripDetailsPageTests`, `TripMapTests`, `LeafletMapRendererTests` (без виконання JavaScript) |
 | FR-10 | — | — | — |
-| FR-11 | Tracking | `POST /api/trips/{tripId}/track/points`, `POST /api/trips/{tripId}/track/finish` | `TrackingServiceTests`, `RouteFinishTests`, `RouteGeometryTests`, `TrackPointTests`, `TrackingDbContextTests`, `TrackingMigrationsTests`, `track_point_buffer_test.dart`, `track_point_filter_test.dart`, `track_recorder_test.dart`, `http_api_client_test.dart` |
-| FR-12 | Tracking, клієнти | `GET /api/trips/{tripId}/track/summary` | `RouteFinishTests`, `RouteGeometryTests`, `http_api_client_test.dart`, `route_summary_test.dart`, `trip_details_screen_test.dart`, `TripDetailsPageTests`, `ApiClientTripDetailsTests`, `DisplayTextTests` |
+| FR-11 | Tracking | `POST /api/trips/{tripId}/track/points`, `POST /api/trips/{tripId}/track/finish` | `TrackingServiceTests`, `RouteFinishTests`, `RouteGeometryTests`, `TrackPointTests`, `TrackingDbContextTests`, `TrackingMigrationsTests`, `track_point_buffer_test.dart`, `track_point_filter_test.dart`, `track_recorder_test.dart`, `http_api_client_test.dart`, `TripTrackControllerTests` |
+| FR-12 | Tracking, клієнти | `GET /api/trips/{tripId}/track/summary` | `RouteFinishTests`, `RouteGeometryTests`, `http_api_client_test.dart`, `route_summary_test.dart`, `trip_details_screen_test.dart`, `TripDetailsPageTests`, `ApiClientTripDetailsTests`, `DisplayTextTests`, `TripTrackControllerTests` |
 | FR-13 | — | — | — |
-| FR-14 | Markers | `POST /api/trips/{tripId}/markers` | `MarkerServiceTests`, `MarkerContractTests`, `MarkerTests`, `MarkersDbContextTests`, `MarkersMigrationsTests` |
-| FR-15 | Markers, Photos | `PUT`, `DELETE /api/trips/{tripId}/markers/{markerId}` | `MarkerServiceTests`, `MarkerTests` |
-| FR-16 | Photos | `POST /api/trips/{tripId}/photos`, `PUT /api/trips/{tripId}/photos/{photoId}/marker`, `DELETE /api/trips/{tripId}/photos/{photoId}` | `PhotoUploadTests`, `PhotoChangeTests`, `MarkersMarkerCheckTests`, `ImageFormatDetectorTests`, `PhotosDbContextTests` |
+| FR-14 | Markers | `POST /api/trips/{tripId}/markers` | `MarkerServiceTests`, `MarkerContractTests`, `MarkerTests`, `MarkersDbContextTests`, `MarkersMigrationsTests`, `TripMarkersControllerTests` |
+| FR-15 | Markers, Photos | `PUT`, `DELETE /api/trips/{tripId}/markers/{markerId}` | `MarkerServiceTests`, `MarkerTests`, `TripMarkersControllerTests`, `PhotoMarkerDeletionHookTests` |
+| FR-16 | Photos | `POST /api/trips/{tripId}/photos`, `PUT /api/trips/{tripId}/photos/{photoId}/marker`, `DELETE /api/trips/{tripId}/photos/{photoId}` | `PhotoUploadTests`, `PhotoChangeTests`, `MarkersMarkerCheckTests`, `ImageFormatDetectorTests`, `PhotosDbContextTests`, `TripPhotosControllerTests` |
 | FR-17 | Photos | `POST /api/trips/{tripId}/photos` | `PhotoUploadTests`, `ImageSharpProcessorTests` |
-| FR-18 | Photos | `GET /api/trips/{tripId}/photos`, `GET …/photos/{photoId}/file`, `GET …/photos/{photoId}/thumbnail` | `PhotoReadTests`, `ImageSharpProcessorTests` |
-| FR-19 | Trips | `PUT /api/trips/{id}/access-level` | `TripServiceTests`, `TripAccessTests`, `TripTests` |
-| FR-20 | Trips, Tracking, Markers, Photos | `GET /api/trips/shared/{shareToken}`, `GET /api/trips/{tripId}/track`, `GET /api/trips/{tripId}/track/summary`, `GET /api/trips/{tripId}/markers`, `GET /api/trips/{tripId}/photos` та файли фото | `TripAccessTests`, `TripServiceTests`, `TrackingServiceTests`, `MarkerServiceTests`, `PhotoReadTests`, `SharedTripPageTests`, `SharedTripRoutingTests`, `ApiClientSharedTripTests`, `ReferrerPolicyTests` |
+| FR-18 | Photos | `GET /api/trips/{tripId}/photos`, `GET …/photos/{photoId}/file`, `GET …/photos/{photoId}/thumbnail` | `PhotoReadTests`, `ImageSharpProcessorTests`, `TripPhotosControllerTests` |
+| FR-19 | Trips | `PUT /api/trips/{id}/access-level` | `TripServiceTests`, `TripAccessTests`, `TripTests`, `TripsControllerTests` |
+| FR-20 | Trips, Tracking, Markers, Photos | `GET /api/trips/shared/{shareToken}`, `GET /api/trips/{tripId}/track`, `GET /api/trips/{tripId}/track/summary`, `GET /api/trips/{tripId}/markers`, `GET /api/trips/{tripId}/photos` та файли фото | `TripAccessTests`, `TripServiceTests`, `TrackingServiceTests`, `MarkerServiceTests`, `PhotoReadTests`, `SharedTripPageTests`, `SharedTripRoutingTests`, `ApiClientSharedTripTests`, `ReferrerPolicyTests`, `TripsControllerTests`, `TripTrackControllerTests`, `TripMarkersControllerTests`, `TripPhotosControllerTests`, `EndpointAuthorizationTests` |
 | FR-21 | Administration, Identity, Trips, Photos | `GET /api/admin/users`; `PUT`, `DELETE /api/admin/users/{userId}/block`; `GET /api/admin/trips`; `PUT`, `DELETE /api/admin/trips/{tripId}/hidden`; `GET /api/admin/statistics` | `AdminUserTests`, `AdminTripTests`, `AdminStatisticsTests`, `AdminControllerTests`, `UserDirectoryTests`, `UserManagementTests`, `BlockReliabilityTests`, `TripModerationTests`, `TripModerationQueryTests`, `TripModerationConflictTests`, `PhotoStorageUsageTests`, `PhotosStorageStatisticsSourceTests` |
 | FR-22 | Identity, Trips, Tracking, Markers, Photos | вхід і ендпоінти читання з FR-08, FR-18 та FR-20 | `LoginPageTests`, `TripsPageTests`, `ApiClientTests`, `BearerTokenHandlerTests`, `JwtAuthenticationStateProviderTests`, `JwtReaderTests`, `TripDetailsPageTests`, `ApiClientTripDetailsTests` |
 
 ### Чого тести не покривають
 
-- контролери Auth, Trips, фото, маршруту та позначок не мають тестів, тож виклик `ITripAccess` у контролерах (FR-18, FR-20 та інші) тестами не перевірено;
-- хуки видалення подорожі та позначки в Api не мають тестів, тож каскадне видалення (FR-07) і відв'язування фото (FR-15) перевірено лише в межах окремих модулів;
+- контролери Auth, Trips, фото, маршруту та позначок і хуки видалення перевірено з підробками модулів: разом зі справжніми сервісами, базою та сховищем їх не перевірено;
+- складання застосунку в `Program.cs` тестами не покрите;
 - наскрізних тестів із запущеним API, PostgreSQL чи сховищем немає;
 - сторінка реєстрації не має тестів.
 
