@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Services;
 using TripTracker.SharedKernel.TripTracker.Markers;
+using TripTracker.SharedKernel.TripTracker.Photos;
 using TripTracker.SharedKernel.TripTracker.SharedKernel;
 using TripTracker.SharedKernel.TripTracker.Tracking;
 using TripTracker.SharedKernel.TripTracker.Trips;
@@ -279,6 +280,111 @@ public sealed class SharedTripPageTests : IAsyncLifetime
         await _context.DisposeComponentsAsync();
 
         Assert.True(Assert.Single(_api.SharedTripTokens).IsCancellationRequested);
+    }
+
+    [Fact]
+    public void SharedTrip_Loaded_ShowsThePhotosAsAGuestWithTheShareToken()
+    {
+        var photo = TestPhotos.Photo("IMG_1.jpg");
+        _api.AnswerSharedTrip(Success(Lviv));
+        _api.PhotosResult = ApiResult<IReadOnlyList<PhotoDto>>.Success([photo]);
+
+        var page = Render(Token);
+
+        Assert.Contains(page.FindAll("h2"), heading => heading.TextContent.Trim() == "Photos");
+        Assert.Equal([(Lviv.Id, Token)], _api.SharedPhotoRequests);
+        Assert.Equal([(Lviv.Id, photo.Id, Token)], _api.SharedThumbnailRequests);
+        Assert.Single(page.FindAll(".photo-grid button"));
+
+        // Not one call went out as the signed-in user.
+        Assert.Empty(_api.PhotoRequests);
+        Assert.Empty(_api.ThumbnailRequests);
+    }
+
+    [Fact]
+    public void SharedTrip_WithPhotos_OffersNothingToEditOnlyThePhotosToChoose()
+    {
+        _api.AnswerSharedTrip(Success(Lviv));
+        _api.PhotosResult = ApiResult<IReadOnlyList<PhotoDto>>.Success([TestPhotos.Photo(), TestPhotos.Photo()]);
+
+        var page = Render(Token);
+
+        Assert.Equal(2, page.FindAll(Interactive).Count);
+        Assert.All(page.FindAll(Interactive), element =>
+        {
+            Assert.Equal("button", element.TagName.ToLowerInvariant());
+            Assert.Equal("photo-tile", element.ClassName);
+        });
+    }
+
+    [Fact]
+    public void SharedTrip_WithPhotos_WritesNeitherTheTokenNorAnyIdOnThePage()
+    {
+        var marker = TestTrips.Marker("Hostel", MarkerCategory.Lodging, null);
+        var photo = TestPhotos.Photo("IMG_1.jpg", marker.Id) with { TripId = Lviv.Id };
+        _api.AnswerSharedTrip(Success(Lviv));
+        _api.MarkersResult = Markers(marker);
+        _api.PhotosResult = ApiResult<IReadOnlyList<PhotoDto>>.Success([photo]);
+        _api.ThumbnailAnswer = _ => Task.FromResult(
+            ApiResult<PhotoThumbnail>.Success(new PhotoThumbnail("data:image/png;base64,AAAA")));
+        var page = Render(Token);
+
+        page.Find(".photo-grid button").Click();
+
+        foreach (var secret in new[] { Token, Lviv.Id.ToString(), photo.Id.ToString(), marker.Id.ToString() })
+        {
+            Assert.DoesNotContain(secret, page.Markup, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void SharedTrip_PhotoOfAMarker_ShowsTheMarkerAndAPhotoWithoutOneHasNoPlace()
+    {
+        var marker = TestTrips.Marker("Hostel", MarkerCategory.Lodging, null);
+        _api.AnswerSharedTrip(Success(Lviv));
+        _api.RouteResult = Route(TestTrips.Point(49.84, 24.03), TestTrips.Point(49.85, 24.04));
+        _api.MarkersResult = Markers(marker);
+        _api.PhotosResult = ApiResult<IReadOnlyList<PhotoDto>>.Success([
+            TestPhotos.Photo("IMG_1.jpg", marker.Id),
+            TestPhotos.Photo("IMG_2.jpg"),
+        ]);
+        var page = Render(Token);
+
+        page.FindAll(".photo-grid button")[0].Click();
+        Assert.Equal("Showing the place of IMG_1.jpg on the map", page.Find(".photo-place").TextContent);
+        Assert.Equal(0, Assert.Single(Assert.Single(_maps.Maps).Places).MarkerIndex);
+
+        page.FindAll(".photo-grid button")[1].Click();
+        Assert.Equal("Location unknown for IMG_2.jpg", page.Find(".photo-place").TextContent);
+        Assert.Single(_maps.Maps);
+    }
+
+    [Fact]
+    public void SharedTrip_PhotosFail_OnlyThePhotosSayso()
+    {
+        _api.AnswerSharedTrip(Success(Lviv));
+        _api.PhotosResult = ApiResult<IReadOnlyList<PhotoDto>>.Failure([Broken]);
+        _api.MarkersResult = Markers(TestTrips.Marker("Hostel", MarkerCategory.Lodging, null));
+
+        var page = Render(Token);
+
+        Assert.Equal("Lviv weekend", page.Find("h1").TextContent.Trim());
+        Assert.Single(page.FindAll(".markers-table tbody tr"));
+        Assert.Contains("The photos could not be loaded.", page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Npgsql", page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("db.broken", page.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SharedTrip_NotFound_AsksForNoPhotos()
+    {
+        _api.AnswerSharedTrip(Failure(new ApiError("trip.not.found", "Trip 42 is hidden", ErrorType.NOT_FOUND)));
+
+        var page = Render(Token);
+
+        Assert.DoesNotContain("Photos", page.Markup, StringComparison.Ordinal);
+        Assert.Empty(_api.SharedPhotoRequests);
+        Assert.Empty(_api.SharedThumbnailRequests);
     }
 
     private IRenderedComponent<SharedTrip> Render(string token) =>

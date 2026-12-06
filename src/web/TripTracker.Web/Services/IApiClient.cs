@@ -53,6 +53,25 @@ public interface IApiClient
     Task<ApiResult<PhotoThumbnail>> GetThumbnailAsync(Guid tripId, Guid photoId, CancellationToken ct = default);
 
     /// <summary>
+    /// <see cref="GetPhotosAsync"/> as a guest with a share link
+    /// (<c>GET api/trips/{id}/photos?shareToken={shareToken}</c>). A guest never gets a photo's position.
+    /// </summary>
+    Task<ApiResult<IReadOnlyList<PhotoDto>>> GetSharedPhotosAsync(
+        Guid tripId,
+        string shareToken,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// <see cref="GetThumbnailAsync"/> as a guest with a share link
+    /// (<c>GET api/trips/{id}/photos/{photoId}/thumbnail?shareToken={shareToken}</c>).
+    /// </summary>
+    Task<ApiResult<PhotoThumbnail>> GetSharedThumbnailAsync(
+        Guid tripId,
+        Guid photoId,
+        string shareToken,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Gets the trip behind a share link (<c>GET api/trips/shared/{shareToken}</c>). Like the other calls for a
     /// shared trip, it is made as a guest, so that the answer does not depend on who is signed in.
     /// </summary>

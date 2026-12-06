@@ -6,7 +6,7 @@
    too. This component, not the page, renders when a photo is chosen: the map above it is left alone. *@
 <div class="photo-place" aria-live="polite" aria-atomic="true">@_message</div>
 
-<PhotoGallery TripId="TripId" OnSelected="ShowPlaceOfAsync" />
+<PhotoGallery TripId="TripId" ShareToken="@ShareToken" OnSelected="ShowPlaceOfAsync" />
 
 @code {
     private string _message = string.Empty;
@@ -14,6 +14,10 @@
     /// <summary>The trip whose photos to show.</summary>
     [Parameter, EditorRequired]
     public Guid TripId { get; set; }
+
+    /// <summary>The token of the share link the trip was opened with; set for a guest.</summary>
+    [Parameter]
+    public string? ShareToken { get; set; }
 
     /// <summary>The markers of the trip, in the order the map was drawn with them.</summary>
     [Parameter]

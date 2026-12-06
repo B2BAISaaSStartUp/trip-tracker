@@ -112,6 +112,7 @@ else
 {
     <MudText Typo="Typo.h5" HtmlTag="h2" Class="mt-6" GutterBottom="true">Photos</MudText>
     <TripPhotos TripId="TripId"
+                ShareToken="@ShareToken"
                 Markers="@(_markers is { IsSuccess: true } ? _markers.Value : [])"
                 ShowPlace="ShowOnMapAsync"
                 ClearPlace="ClearOnMapAsync" />
@@ -158,7 +159,7 @@ else
     [Parameter]
     public string? ShareToken { get; set; }
 
-    /// <summary>Whether to show the photos of the trip. Off by default: only the page of the signed-in user shows them.</summary>
+    /// <summary>Whether to show the photos of the trip. Off by default.</summary>
     [Parameter]
     public bool ShowPhotos { get; set; }
 

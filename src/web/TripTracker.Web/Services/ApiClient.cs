@@ -70,12 +70,40 @@ public sealed class ApiClient : IApiClient
         GetAsync<IReadOnlyList<PhotoDto>>($"api/trips/{tripId}/photos", ct);
 
     /// <inheritdoc />
-    public async Task<ApiResult<PhotoThumbnail>> GetThumbnailAsync(
+    public Task<ApiResult<PhotoThumbnail>> GetThumbnailAsync(
         Guid tripId,
         Guid photoId,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        SendThumbnailAsync($"api/trips/{tripId}/photos/{photoId}/thumbnail", asGuest: false, ct);
+
+    /// <inheritdoc />
+    public Task<ApiResult<IReadOnlyList<PhotoDto>>> GetSharedPhotosAsync(
+        Guid tripId,
+        string shareToken,
+        CancellationToken ct = default) =>
+        GetAsGuestAsync<IReadOnlyList<PhotoDto>>(
+            $"api/trips/{tripId}/photos?shareToken={Uri.EscapeDataString(shareToken)}",
+            ct);
+
+    /// <inheritdoc />
+    public Task<ApiResult<PhotoThumbnail>> GetSharedThumbnailAsync(
+        Guid tripId,
+        Guid photoId,
+        string shareToken,
+        CancellationToken ct = default) =>
+        SendThumbnailAsync(
+            $"api/trips/{tripId}/photos/{photoId}/thumbnail?shareToken={Uri.EscapeDataString(shareToken)}",
+            asGuest: true,
+            ct);
+
+    private async Task<ApiResult<PhotoThumbnail>> SendThumbnailAsync(string route, bool asGuest, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"api/trips/{tripId}/photos/{photoId}/thumbnail");
+        using var request = new HttpRequestMessage(HttpMethod.Get, route);
+        if (asGuest)
+        {
+            request.Options.Set(GuestRequest.Mark, true);
+        }
+
         try
         {
             // The headers first: a thumbnail that is too large or of a wrong type is never read.

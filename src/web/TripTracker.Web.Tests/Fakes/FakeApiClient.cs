@@ -158,6 +158,31 @@ internal sealed class FakeApiClient : IApiClient
         return ThumbnailAnswer(photoId);
     }
 
+    /// <summary>The trip id and share token of every guest call for the photos, in call order.</summary>
+    public List<(Guid TripId, string ShareToken)> SharedPhotoRequests { get; } = [];
+
+    /// <summary>The trip, photo and share token of every guest call for a thumbnail, in call order.</summary>
+    public List<(Guid TripId, Guid PhotoId, string ShareToken)> SharedThumbnailRequests { get; } = [];
+
+    public Task<ApiResult<IReadOnlyList<PhotoDto>>> GetSharedPhotosAsync(
+        Guid tripId,
+        string shareToken,
+        CancellationToken ct = default)
+    {
+        SharedPhotoRequests.Add((tripId, shareToken));
+        return PhotosAnswer ?? Task.FromResult(PhotosResult);
+    }
+
+    public Task<ApiResult<PhotoThumbnail>> GetSharedThumbnailAsync(
+        Guid tripId,
+        Guid photoId,
+        string shareToken,
+        CancellationToken ct = default)
+    {
+        SharedThumbnailRequests.Add((tripId, photoId, shareToken));
+        return ThumbnailAnswer(photoId);
+    }
+
     public Task<ApiResult<SharedTripDto>> GetSharedTripAsync(string shareToken, CancellationToken ct = default)
     {
         SharedTripRequests.Add(shareToken);

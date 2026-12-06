@@ -76,6 +76,13 @@ else
     [Parameter, EditorRequired]
     public Guid TripId { get; set; }
 
+    /// <summary>
+    /// The token of the share link the trip was opened with. When set, everything is asked for as a guest; otherwise
+    /// as the signed-in user.
+    /// </summary>
+    [Parameter]
+    public string? ShareToken { get; set; }
+
     /// <summary>Raised each time a photo is chosen, also when it is the one chosen before.</summary>
     [Parameter]
     public EventCallback<PhotoDto> OnSelected { get; set; }
@@ -100,7 +107,9 @@ else
 
         try
         {
-            var result = await Api.GetPhotosAsync(TripId, token);
+            var result = ShareToken is null
+                ? await Api.GetPhotosAsync(TripId, token)
+                : await Api.GetSharedPhotosAsync(TripId, ShareToken, token);
             if (token.IsCancellationRequested)
             {
                 return;
@@ -138,7 +147,9 @@ else
         await gate.WaitAsync(token);
         try
         {
-            var result = await Api.GetThumbnailAsync(TripId, tile.Photo.Id, token);
+            var result = ShareToken is null
+                ? await Api.GetThumbnailAsync(TripId, tile.Photo.Id, token)
+                : await Api.GetSharedThumbnailAsync(TripId, tile.Photo.Id, ShareToken, token);
             if (token.IsCancellationRequested)
             {
                 return;
