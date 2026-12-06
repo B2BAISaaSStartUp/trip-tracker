@@ -4,6 +4,8 @@ import '../../core/api/api_client.dart';
 import '../../core/api/trip.dart';
 import '../../core/config/app_config.dart';
 import '../../core/location/location_service.dart';
+import '../../core/photos/image_picker_photo_picker.dart';
+import '../../core/photos/photo_picker.dart';
 import '../../core/tracking/track_point_buffer.dart';
 import '../../core/tracking/track_recorder.dart';
 import '../../theme/app_colors.dart';
@@ -23,7 +25,11 @@ class HomeShell extends StatefulWidget {
     required this.isDemo,
     this.onAccount,
     this.webBaseUrl = AppConfig.defaultWebBaseUrl,
+    this.photoPicker,
   });
+
+  /// Chooses photos on the phone; the `image_picker` plugin when null.
+  final PhotoPicker? photoPicker;
 
   final ApiClient api;
   final TrackPointBuffer buffer;
@@ -45,6 +51,8 @@ class _HomeShellState extends State<HomeShell> {
   static const _mapTab = 1;
 
   int _tab = _tripsTab;
+
+  late final PhotoPicker _photoPicker = widget.photoPicker ?? ImagePickerPhotoPicker();
 
   /// The trip new route points are recorded for; chosen on the Trips tab.
   Trip? _activeTrip;
@@ -110,6 +118,7 @@ class _HomeShellState extends State<HomeShell> {
         index: index,
         api: widget.api,
         buffer: widget.buffer,
+        photoPicker: _photoPicker,
         webBaseUrl: widget.webBaseUrl,
         isRecording: () => _isRecording(trip.id),
         onTripChanged: (changed) {
@@ -148,6 +157,7 @@ class _HomeShellState extends State<HomeShell> {
                   location: widget.location,
                   buffer: widget.buffer,
                   recorder: _recorder,
+                  photoPicker: _photoPicker,
                   activeTrip: _activeTrip,
                   onChooseTrip: () => setState(() => _tab = _tripsTab),
                 ),

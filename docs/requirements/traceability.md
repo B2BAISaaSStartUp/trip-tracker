@@ -27,10 +27,10 @@
 | --- | --- | --- | --- | --- | --- |
 | Сервер | 21 | 16 | 2 | 3 | 1 |
 | Веб-клієнт | 12 | 3 | 4 | 5 | 10 |
-| Мобільний застосунок | 21 | 5 | 3 | 13 | 1 |
-| **Загалом** | 22 | 5 | 14 | 3 | 0 |
+| Мобільний застосунок | 21 | 6 | 4 | 11 | 1 |
+| **Загалом** | 22 | 6 | 13 | 3 | 0 |
 
-Серверна частина випереджає клієнти: сервер виконує свою частину 16 із 21 потрібних йому FR, веб-клієнт — 3 із 12, мобільний застосунок — 5 із 21. Повністю, тобто в усіх потрібних клієнтах, виконано 5 FR із 22, хоча для багатьох інших серверна частина вже є.
+Серверна частина випереджає клієнти: сервер виконує свою частину 16 із 21 потрібних йому FR, веб-клієнт — 3 із 12, мобільний застосунок — 6 із 21. Повністю, тобто в усіх потрібних клієнтах, виконано 6 FR із 22, хоча для багатьох інших серверна частина вже є.
 
 Ці показники рахують вимоги, а не обсяг роботи: FR різні за складністю. «Виконано» для сервера означає, що його частину реалізовано в коді; це не підтверджує роботу з реальною базою даних і не виключає обмежень, наведених у примітках нижче та в розділі «[Чого тести не покривають](#чого-тести-не-покривають)».
 
@@ -53,9 +53,9 @@
 | FR-13 | Загальна карта | не розпочато | не розпочато | не розпочато | не розпочато | |
 | FR-14 | Створення позначки | виконано | — | не розпочато | частково | Застосунок лише показує позначки (категорії й дата відвідування вже читаються з API) |
 | FR-15 | Редагування позначки | виконано | — | не розпочато | частково | |
-| FR-16 | Фото до позначки | виконано | — | не розпочато | частково | Позначка має бути в тій самій подорожі |
+| FR-16 | Фото до позначки | виконано | — | виконано | виконано | Позначка має бути в тій самій подорожі. Застосунок: галерея й камера у формі нової позначки, у деталях позначки й для самої подорожі; перевірка формату, 15 МБ і 20 фото на позначку ще до надсилання |
 | FR-17 | Автоматичне розміщення фото | частково | — | не розпочато | частково | Координати читаються з EXIF JPEG і PNG; пропозиції позначки немає |
-| FR-18 | Галерея подорожі | виконано | не розпочато | не розпочато | частково | Координати фото бачить лише автор; інші мають прив'язку до позначки |
+| FR-18 | Галерея подорожі | виконано | не розпочато | частково | частково | Координати фото бачить лише автор; інші мають прив'язку до позначки. Застосунок показує галерею й фото на весь екран, але не місце фото на карті |
 | FR-19 | Рівні доступу | виконано | — | виконано | виконано | У застосунку зміна рівня й «Copy link» для By link; скопійоване посилання веде на сторінку гостя у вебі (`/shared/{token}`), збіг перевірено лише за кодом. Зі справжнім сервером і на пристрої не перевірено |
 | FR-20 | Перегляд за посиланням | виконано | частково | не розпочато | частково | Веб: сторінка гостя `/shared/{token}` без входу показує дані подорожі, довжину й тривалість, маршрут і позначки на карті та список позначок; фото не показує. Доступ без входу в браузері та сторінку із запущеним сервером не перевірено. Сервер: фото HEIC гість не отримує — оригінал лише для автора, мініатюри немає |
 | FR-21 | Адмін-панель | виконано | не розпочато | — | частково | Скарг немає; доступно лише через API |
@@ -84,7 +84,7 @@
 | FR-13 | — | — | — |
 | FR-14 | Markers | `POST /api/trips/{tripId}/markers` | `MarkerServiceTests`, `MarkerContractTests`, `MarkerTests`, `MarkersDbContextTests`, `MarkersMigrationsTests`, `TripMarkersControllerTests` |
 | FR-15 | Markers, Photos | `PUT`, `DELETE /api/trips/{tripId}/markers/{markerId}` | `MarkerServiceTests`, `MarkerTests`, `TripMarkersControllerTests`, `PhotoMarkerDeletionHookTests` |
-| FR-16 | Photos | `POST /api/trips/{tripId}/photos`, `PUT /api/trips/{tripId}/photos/{photoId}/marker`, `DELETE /api/trips/{tripId}/photos/{photoId}` | `PhotoUploadTests`, `PhotoChangeTests`, `MarkersMarkerCheckTests`, `ImageFormatDetectorTests`, `PhotosDbContextTests`, `TripPhotosControllerTests` |
+| FR-16 | Photos | `POST /api/trips/{tripId}/photos`, `PUT /api/trips/{tripId}/photos/{photoId}/marker`, `DELETE /api/trips/{tripId}/photos/{photoId}` | `PhotoUploadTests`, `PhotoChangeTests`, `MarkersMarkerCheckTests`, `ImageFormatDetectorTests`, `PhotosDbContextTests`, `TripPhotosControllerTests`, `photo_selection_test.dart`, `http_photos_test.dart`, `marker_photos_section_test.dart`, `marker_form_photos_test.dart` |
 | FR-17 | Photos | `POST /api/trips/{tripId}/photos` | `PhotoUploadTests`, `ImageSharpProcessorTests` |
 | FR-18 | Photos | `GET /api/trips/{tripId}/photos`, `GET …/photos/{photoId}/file`, `GET …/photos/{photoId}/thumbnail` | `PhotoReadTests`, `ImageSharpProcessorTests`, `TripPhotosControllerTests` |
 | FR-19 | Trips | `PUT /api/trips/{id}/access-level` | `TripServiceTests`, `TripAccessTests`, `TripTests`, `TripsControllerTests` |
