@@ -5,6 +5,7 @@ using TripTracker.SharedKernel.TripTracker.Administration;
 using TripTracker.SharedKernel.TripTracker.Core;
 using TripTracker.SharedKernel.TripTracker.Identity;
 using TripTracker.SharedKernel.TripTracker.Markers;
+using TripTracker.SharedKernel.TripTracker.Photos;
 using TripTracker.SharedKernel.TripTracker.SharedKernel;
 using TripTracker.SharedKernel.TripTracker.Tracking;
 using TripTracker.SharedKernel.TripTracker.Trips;
@@ -63,6 +64,38 @@ public sealed class ApiClient : IApiClient
     /// <inheritdoc />
     public Task<ApiResult<IReadOnlyList<MarkerDto>>> GetMarkersAsync(Guid tripId, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<MarkerDto>>($"api/trips/{tripId}/markers", ct);
+
+    /// <inheritdoc />
+    public Task<ApiResult<IReadOnlyList<PhotoDto>>> GetPhotosAsync(Guid tripId, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<PhotoDto>>($"api/trips/{tripId}/photos", ct);
+
+    /// <inheritdoc />
+    public async Task<ApiResult<PhotoThumbnail>> GetThumbnailAsync(
+        Guid tripId,
+        Guid photoId,
+        CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"api/trips/{tripId}/photos/{photoId}/thumbnail");
+        try
+        {
+            // The headers first: a thumbnail that is too large or of a wrong type is never read.
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!IsSuccessStatus(response.StatusCode))
+            {
+                return ApiResult<PhotoThumbnail>.Failure(await ReadFailureAsync(response, ct));
+            }
+
+            return await ReadThumbnailAsync(response, ct);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException)
+        {
+            return ApiResult<PhotoThumbnail>.Failure([NetworkFailure]);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return ApiResult<PhotoThumbnail>.Failure([TimeoutFailure]);
+        }
+    }
 
     /// <inheritdoc />
     public Task<ApiResult<SharedTripDto>> GetSharedTripAsync(string shareToken, CancellationToken ct = default) =>
@@ -196,23 +229,81 @@ public sealed class ApiClient : IApiClient
             catch (HttpRequestException)
             {
                 // In the browser this also covers a request blocked by CORS.
-                return Unanswered(new ApiError(
-                    "client.network.unreachable",
-                    "Could not reach the server. Check your connection and try again.",
-                    ErrorType.FAILURE));
+                return Unanswered(NetworkFailure);
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
                 // HttpClient reports its own timeout as a cancellation.
-                return Unanswered(new ApiError(
-                    "client.network.timeout",
-                    "The server took too long to answer. Try again.",
-                    ErrorType.FAILURE));
+                return Unanswered(TimeoutFailure);
             }
         }
     }
 
+    private static ApiError NetworkFailure { get; } = new(
+        "client.network.unreachable",
+        "Could not reach the server. Check your connection and try again.",
+        ErrorType.FAILURE);
+
+    private static ApiError TimeoutFailure { get; } = new(
+        "client.network.timeout",
+        "The server took too long to answer. Try again.",
+        ErrorType.FAILURE);
+
     private static RawResponse Unanswered(ApiError failure) => new(default, string.Empty, failure);
+
+    /// <summary>The errors of an answer whose status is not a success: the envelope's, or those of the status.</summary>
+    private static async Task<IReadOnlyList<ApiError>> ReadFailureAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        var body = await response.Content.ReadAsStringAsync(ct);
+        return Parse<object>(body)?.Errors is { Count: > 0 } errors
+            ? errors.Select(Sanitize).ToList()
+            : [FromStatus(response.StatusCode)];
+    }
+
+    private static async Task<ApiResult<PhotoThumbnail>> ReadThumbnailAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        var mediaType = PhotoThumbnail.AllowedMediaTypes.FirstOrDefault(allowed =>
+            string.Equals(allowed, response.Content.Headers.ContentType?.MediaType, StringComparison.OrdinalIgnoreCase));
+        if (mediaType is null)
+        {
+            return ApiResult<PhotoThumbnail>.Failure([ThumbnailUnsupported]);
+        }
+
+        if (response.Content.Headers.ContentLength > PhotoThumbnail.MaxBytes)
+        {
+            return ApiResult<PhotoThumbnail>.Failure([ThumbnailTooLarge]);
+        }
+
+        // The declared length may be missing or wrong: the bytes are counted as they arrive.
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[16 * 1024];
+        int read;
+        while ((read = await stream.ReadAsync(chunk, ct)) > 0)
+        {
+            if (buffer.Length + read > PhotoThumbnail.MaxBytes)
+            {
+                return ApiResult<PhotoThumbnail>.Failure([ThumbnailTooLarge]);
+            }
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        return buffer.Length == 0
+            ? ApiResult<PhotoThumbnail>.Failure([FromStatus(response.StatusCode)])
+            : ApiResult<PhotoThumbnail>.Success(
+                new PhotoThumbnail($"data:{mediaType};base64,{Convert.ToBase64String(buffer.GetBuffer(), 0, (int)buffer.Length)}"));
+    }
+
+    private static ApiError ThumbnailUnsupported { get; } = new(
+        "client.photo.unsupported",
+        "The server sent an image that cannot be shown.",
+        ErrorType.FAILURE);
+
+    private static ApiError ThumbnailTooLarge { get; } = new(
+        "client.photo.too.large",
+        "The server sent an image that is too large to show.",
+        ErrorType.FAILURE);
 
     private static bool IsSuccessStatus(HttpStatusCode status) => (int)status is >= 200 and < 300;
 

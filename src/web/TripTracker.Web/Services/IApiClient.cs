@@ -2,6 +2,7 @@ using TripTracker.SharedKernel.TripTracker.Administration;
 using TripTracker.SharedKernel.TripTracker.Core;
 using TripTracker.SharedKernel.TripTracker.Identity;
 using TripTracker.SharedKernel.TripTracker.Markers;
+using TripTracker.SharedKernel.TripTracker.Photos;
 using TripTracker.SharedKernel.TripTracker.Tracking;
 using TripTracker.SharedKernel.TripTracker.Trips;
 using TripTracker.Web.Models;
@@ -37,6 +38,19 @@ public interface IApiClient
 
     /// <summary>Lists the markers of a trip, oldest first (<c>GET api/trips/{id}/markers</c>).</summary>
     Task<ApiResult<IReadOnlyList<MarkerDto>>> GetMarkersAsync(Guid tripId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Lists the photos of a trip (<c>GET api/trips/{id}/photos</c>). The API sends a photo's position only to the
+    /// person who uploaded it, so for everyone else the coordinates are <c>null</c>.
+    /// </summary>
+    Task<ApiResult<IReadOnlyList<PhotoDto>>> GetPhotosAsync(Guid tripId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Downloads the thumbnail of a photo (<c>GET api/trips/{id}/photos/{photoId}/thumbnail</c>) and returns it as a
+    /// <c>data:</c> address. It fails for a thumbnail of another type than JPEG or PNG, or of more than
+    /// <see cref="PhotoThumbnail.MaxBytes"/> bytes, whatever the server says.
+    /// </summary>
+    Task<ApiResult<PhotoThumbnail>> GetThumbnailAsync(Guid tripId, Guid photoId, CancellationToken ct = default);
 
     /// <summary>
     /// Gets the trip behind a share link (<c>GET api/trips/shared/{shareToken}</c>). Like the other calls for a
