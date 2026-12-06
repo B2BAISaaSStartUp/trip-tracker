@@ -127,7 +127,8 @@ public class TrackingDbContextTests
     /// Plays an overlapping upload: before this context's insert reaches the database, <paramref name="otherRequest"/>
     /// stores some of the same points, and PostgreSQL answers with a unique key violation (23505).
     /// </summary>
-    private sealed class OverlappingUpload(Func<Task> otherRequest, int conflicts = 1) : SaveChangesInterceptor
+    private sealed class OverlappingUpload(Func<Task> otherRequest, int conflicts = 1, Func<Exception>? error = null)
+        : SaveChangesInterceptor
     {
         private int _left = conflicts;
 
@@ -142,11 +143,19 @@ public class TrackingDbContextTests
             }
 
             await otherRequest();
-            throw new DbUpdateException(
+            throw error?.Invoke() ?? new DbUpdateException(
                 "duplicate key",
                 new PostgresException("duplicate key value violates unique constraint", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation));
         }
     }
+
+    /// <summary>How Npgsql reports a deadlock: as a transient failure around the update exception.</summary>
+    private static Exception Deadlock() =>
+        new InvalidOperationException(
+            "An exception has been raised that is likely due to a transient failure.",
+            new DbUpdateException(
+                "An error occurred while saving the entity changes.",
+                new PostgresException("deadlock detected", "ERROR", "ERROR", PostgresErrorCodes.DeadlockDetected)));
 
     private static TrackingDbContext NewInMemoryContext(string name, IInterceptor interceptor) =>
         new(new DbContextOptionsBuilder<TrackingDbContext>().UseInMemoryDatabase(name).AddInterceptors(interceptor).Options);
@@ -181,13 +190,43 @@ public class TrackingDbContextTests
         Assert.Contains(route, p => p.Id == onlyMine.Id);
     }
 
-    // One retry is the limit: a conflict that happens again is not hidden.
+    // Live check (TT-30): two first uploads at once deadlocked in PostgreSQL and one got HTTP 500.
+    [Fact]
+    public async Task AddNew_WhenTheOtherUploadWinsADeadlock_RetriesAndStoresTheRest()
+    {
+        var name = Guid.NewGuid().ToString();
+        var trip = Guid.NewGuid();
+        var shared = Guid.NewGuid();
+        var onlyMine = NewPoint(trip, minute: 1);
+
+        var interceptor = new OverlappingUpload(
+            async () =>
+            {
+                await using var other = NewInMemoryContext(name);
+                other.TrackPoints.Add(NewPoint(trip, shared));
+                await other.SaveChangesAsync();
+            },
+            error: Deadlock);
+
+        await using (var db = NewInMemoryContext(name, interceptor))
+        {
+            var added = await new TrackPointRepository(db).AddNewAsync(trip, [NewPoint(trip, shared), onlyMine], CancellationToken.None);
+            Assert.Equal(1, added);
+        }
+
+        await using var reader = NewInMemoryContext(name);
+        var route = await new TrackPointRepository(reader).ListByTripAsync(trip, CancellationToken.None);
+        Assert.Equal(2, route.Count);
+        Assert.Single(route, p => p.ClientPointId == shared);
+    }
+
+    // The attempts are limited: a conflict that keeps happening is not hidden.
     [Fact]
     public async Task AddNew_WhenTheConflictRepeats_Throws()
     {
         var name = Guid.NewGuid().ToString();
         var trip = Guid.NewGuid();
-        var interceptor = new OverlappingUpload(() => Task.CompletedTask, conflicts: 2);
+        var interceptor = new OverlappingUpload(() => Task.CompletedTask, conflicts: 3);
 
         await using var db = NewInMemoryContext(name, interceptor);
 

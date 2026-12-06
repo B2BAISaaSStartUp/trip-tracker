@@ -48,6 +48,33 @@ public class TrackPointTests
         Assert.False(point.IsInSimplifiedRoute);
     }
 
+    // Live check (TT-30): random ids made two overlapping uploads insert in different orders and deadlock.
+    [Fact]
+    public void Create_SamePointTwice_GetsTheSameId()
+    {
+        var clientPointId = Guid.NewGuid();
+
+        var first = Create(clientPointId: clientPointId).Value;
+        var second = Create(clientPointId: clientPointId, latitude: 50.46).Value;
+
+        Assert.Equal(first.Id, second.Id);
+        Assert.Equal(TrackPoint.IdFor(Trip, clientPointId), first.Id);
+    }
+
+    [Fact]
+    public void IdFor_DifferentPointOrTrip_GivesDifferentIds()
+    {
+        var trip = Guid.NewGuid();
+        var point = Guid.NewGuid();
+
+        var id = TrackPoint.IdFor(trip, point);
+
+        Assert.NotEqual(id, TrackPoint.IdFor(trip, Guid.NewGuid()));
+        Assert.NotEqual(id, TrackPoint.IdFor(Guid.NewGuid(), point));
+        Assert.NotEqual(Guid.Empty, id);
+        Assert.Equal(8, id.Version);
+    }
+
     [Fact]
     public void Create_WithoutAltitudeAndAccuracy_Succeeds()
     {

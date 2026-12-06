@@ -1,0 +1,2 @@
+# Bash needs LF: with CRLF, Git Bash on Windows fails on "$'\r': command not found".
+*.sh text eol=lf

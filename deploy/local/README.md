@@ -116,6 +116,27 @@ docker compose exec postgres psql -U triptracker -d triptracker
 
 Якщо ви змінили `POSTGRES_USER` або `POSTGRES_DB` у `.env`, підставте свої значення.
 
+## Перевірка скриптами (TT-30)
+
+Скрипти в [scripts](scripts/) — bash і curl (без `jq`), працюють із запущеним Compose через HTTP API. Запускайте з
+`deploy/local`:
+
+- **Windows (PowerShell):** `./scripts/run.ps1 smoke` (або `seed`, `live-checks`). Обгортка запускає скрипт у
+  невеликому контейнері Linux у мережі Compose, тож потрібен лише Docker. Git Bash для цього не підходить: між
+  командами він може зависати, і Ctrl+C його не перериває.
+- **Linux і macOS:** `bash scripts/smoke.sh` (або `seed.sh`, `live-checks.sh`).
+
+| Скрипт | Що робить | Тривалість |
+| --- | --- | --- |
+| `smoke` | Основний сценарій: реєстрація → подорож → пакет точок із дублікатом → `finish` → позначка → посилання гостя → блокування користувача адміністратором. Зупиняється на першій помилці й показує відповідь сервера | ~10 с |
+| `seed` | Дані для демонстрації й вимірювань: користувач `demo@triptracker.local` / `Demo12345`, подорож із маршрутом на 500 точок, 3 позначки, фото, посилання для гостя. Наприкінці друкує адреси сторінок у вебі | ~10 с |
+| `live-checks` | Жива перевірка на PostgreSQL: унікальний ключ точок під одночасним надсиланням, одночасні перші записи Tracking і Profile, видалення подорожі з даними, зокрема два одночасні видалення. Кількість повторів — `REPEATS` (типово 25) | ~1–2 хв |
+
+Адреса API — `BASE_URL` (типово `http://localhost:5183`, у контейнері — `http://api:5183`); адміністратора скрипти беруть з `BOOTSTRAP_ADMIN_EMAIL` і
+`BOOTSTRAP_ADMIN_PASSWORD` у `.env`. Кожен запуск створює нових користувачів, тож скрипти можна повторювати на тій
+самій базі. Для чистої перевірки (ТК-15): `docker compose down -v`, `docker compose up -d --build`, потім скрипти.
+Результати живої перевірки записуйте в [журнал](../../docs/testing/live-checks.md).
+
 ## Корисні команди
 
 Виконуйте їх у `deploy/local`.
@@ -146,6 +167,21 @@ docker compose exec postgres psql -U triptracker -d triptracker
 ### Скрипт зупиняється на set: pipefail
 
 Помилка `set: pipefail: invalid option name` виникає, коли bash у Linux чи WSL читає файл із кінцями рядків CRLF. Такі файли отримує, зокрема, Git для Windows із `core.autocrlf=true`. Запускайте скрипт із Git Bash у Windows або клонуйте репозиторій у самому Linux чи WSL, щоб файли мали кінці рядків LF.
+
+### Веб-клієнт перезапускається з кодом 127
+
+`docker compose ps` показує `web` як `Restarting (127)`, коли скрипт запуску `src/web/nginx/40-api-base-url.sh`
+має кінці рядків CRLF: так його розгортає Git для Windows із `core.autocrlf=true`. Перетворіть файл на LF і
+перезберіть образ (у PowerShell, з кореня репозиторію):
+
+```powershell
+$p = "src\web\nginx\40-api-base-url.sh"
+[IO.File]::WriteAllText($p, ([IO.File]::ReadAllText($p) -replace "`r`n", "`n"))
+cd deploy\local; docker compose up -d --build web
+```
+
+Вміст файла в Git від цього не змінюється. Скрипти з `deploy/local/scripts` мають власний `.gitattributes` і завжди
+розгортаються з LF.
 
 ### Порт зайнятий
 

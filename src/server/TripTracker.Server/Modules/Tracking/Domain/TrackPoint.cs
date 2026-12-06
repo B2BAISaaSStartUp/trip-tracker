@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using CSharpFunctionalExtensions;
 using TripTracker.SharedKernel.TripTracker.SharedKernel;
 
@@ -25,7 +26,7 @@ internal sealed class TrackPoint
         DateTimeOffset recordedAt,
         DateTimeOffset now)
     {
-        Id = Guid.NewGuid();
+        Id = IdFor(tripId, clientPointId);
         TripId = tripId;
         RecordedBy = recordedBy;
         ClientPointId = clientPointId;
@@ -69,6 +70,27 @@ internal sealed class TrackPoint
 
     /// <summary>Records whether route simplification keeps this point.</summary>
     public void SetInSimplifiedRoute(bool isKept) => IsInSimplifiedRoute = isKept;
+
+    /// <summary>
+    /// The id of a point, derived from its trip and <see cref="ClientPointId"/> (a name-based UUID, version 8), so
+    /// every upload of the same point gives it the same id. EF Core inserts rows in key order; with these ids two
+    /// overlapping uploads insert their common points in the same order, so the second waits for the first and
+    /// gets a unique key conflict instead of a deadlock.
+    /// </summary>
+    internal static Guid IdFor(Guid tripId, Guid clientPointId)
+    {
+        Span<byte> name = stackalloc byte[32];
+        tripId.TryWriteBytes(name[..16]);
+        clientPointId.TryWriteBytes(name[16..]);
+
+        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(name, hash);
+
+        var bytes = hash[..16].ToArray();
+        bytes[7] = (byte)((bytes[7] & 0x0F) | 0x80); // version 8 (the high nibble of byte 7 in the Guid layout)
+        bytes[8] = (byte)((bytes[8] & 0x3F) | 0x80); // RFC 9562 variant
+        return new Guid(bytes);
+    }
 
     /// <summary>Creates a point, or returns the first validation error.</summary>
     public static Result<TrackPoint, Error> Create(
