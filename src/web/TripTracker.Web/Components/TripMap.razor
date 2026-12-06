@@ -10,7 +10,7 @@
 
 @code {
     private ElementReference _container;
-    private IAsyncDisposable? _map;
+    private IMapView? _map;
     private bool _failed;
     private bool _disposed;
 
@@ -48,6 +48,27 @@
             _failed = true;
             StateHasChanged();
         }
+    }
+
+    /// <summary>
+    /// Moves the drawn map to a place (see <see cref="IMapView.ShowPlaceAsync"/>). The map is not drawn again and the
+    /// component does not render.
+    /// </summary>
+    /// <returns><c>false</c> when there is no map to show it on: it is not drawn yet, or could not be.</returns>
+    public async ValueTask<bool> ShowPlaceAsync(MapPlace place) =>
+        _map is { } map && await map.ShowPlaceAsync(place);
+
+    /// <summary>Removes the temporary marker of the last place shown.</summary>
+    /// <returns><c>false</c> when there is no map.</returns>
+    public async ValueTask<bool> ClearPlaceAsync()
+    {
+        if (_map is not { } map)
+        {
+            return false;
+        }
+
+        await map.ClearPlaceAsync();
+        return true;
     }
 
     public async ValueTask DisposeAsync()

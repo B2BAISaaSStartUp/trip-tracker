@@ -90,6 +90,84 @@ public class LeafletMapRendererTests
     }
 
     [Fact]
+    public async Task ShowPlace_Drawn_AsksTheMapObjectOnceWithThePlace()
+    {
+        await using var renderer = new LeafletMapRenderer(_browser);
+        var map = await renderer.RenderAsync(default, Route, Markers);
+        var place = new MapPlace(49.85, 24.04, "IMG_1.jpg", "Where the photo was taken", null);
+
+        var shown = await map!.ShowPlaceAsync(place);
+
+        Assert.True(shown);
+        var call = Assert.Single(_map.Calls);
+        Assert.Equal("showPlace", call.Identifier);
+        Assert.Equal([place], call.Arguments);
+        Assert.Single(_module.Calls);
+    }
+
+    [Fact]
+    public async Task ShowPlace_PlaceOfAMarker_PassesItsPosition()
+    {
+        await using var renderer = new LeafletMapRenderer(_browser);
+        var map = await renderer.RenderAsync(default, Route, Markers);
+        var place = new MapPlace(49.84, 24.03, "Hostel", "Lodging · 2026-07-02", 0);
+
+        await map!.ShowPlaceAsync(place);
+
+        Assert.Equal(0, ((MapPlace)Assert.Single(_map.Calls).Arguments[0]!).MarkerIndex);
+    }
+
+    [Fact]
+    public async Task ShowPlace_JavaScriptFails_ReturnsFalse()
+    {
+        _map.Throws["showPlace"] = new JSException("no popup");
+        await using var renderer = new LeafletMapRenderer(_browser);
+        var map = await renderer.RenderAsync(default, Route, Markers);
+
+        var shown = await map!.ShowPlaceAsync(new MapPlace(1, 2, "a", "b", null));
+
+        Assert.False(shown);
+    }
+
+    [Fact]
+    public async Task ClearPlace_Drawn_AsksTheMapObject()
+    {
+        await using var renderer = new LeafletMapRenderer(_browser);
+        var map = await renderer.RenderAsync(default, Route, Markers);
+
+        await map!.ClearPlaceAsync();
+
+        Assert.Equal("clearPlace", Assert.Single(_map.Calls).Identifier);
+    }
+
+    [Fact]
+    public async Task ClearPlace_JavaScriptFails_DoesNotThrow()
+    {
+        _map.Throws["clearPlace"] = new JSException("gone");
+        await using var renderer = new LeafletMapRenderer(_browser);
+        var map = await renderer.RenderAsync(default, Route, Markers);
+
+        await map!.ClearPlaceAsync();
+
+        Assert.Equal("clearPlace", Assert.Single(_map.Calls).Identifier);
+    }
+
+    [Fact]
+    public async Task ShowPlace_MapRemoved_AsksNothing()
+    {
+        await using var renderer = new LeafletMapRenderer(_browser);
+        var map = await renderer.RenderAsync(default, Route, Markers);
+        await map!.DisposeAsync();
+        _map.Calls.Clear();
+
+        var shown = await map.ShowPlaceAsync(new MapPlace(1, 2, "a", "b", null));
+        await map.ClearPlaceAsync();
+
+        Assert.False(shown);
+        Assert.Empty(_map.Calls);
+    }
+
+    [Fact]
     public async Task Dispose_Renderer_ReleasesTheModule()
     {
         var renderer = new LeafletMapRenderer(_browser);

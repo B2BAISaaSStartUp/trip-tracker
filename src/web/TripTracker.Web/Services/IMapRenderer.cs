@@ -11,10 +11,10 @@ public interface IMapRenderer
     /// them all. At least one point or marker must be given.
     /// </summary>
     /// <returns>
-    /// The drawn map; disposing it removes the map. <c>null</c> when it could not be drawn, for example because the
-    /// map library could not be loaded.
+    /// The drawn map, which can then be moved to a place; disposing it removes the map. <c>null</c> when it could not
+    /// be drawn, for example because the map library could not be loaded.
     /// </returns>
-    ValueTask<IAsyncDisposable?> RenderAsync(
+    ValueTask<IMapView?> RenderAsync(
         ElementReference container,
         IReadOnlyList<MapPoint> route,
         IReadOnlyList<MapMarker> markers);

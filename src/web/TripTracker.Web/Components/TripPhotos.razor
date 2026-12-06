@@ -1,0 +1,50 @@
+@using TripTracker.SharedKernel.TripTracker.Markers
+@using TripTracker.SharedKernel.TripTracker.Photos
+
+@* What the last chosen photo did is written out here, in a region that is read out when it changes: the map may be
+   out of sight, and not everyone can see it. The region is there from the start, so that the first change is read
+   too. This component, not the page, renders when a photo is chosen: the map above it is left alone. *@
+<div class="photo-place" aria-live="polite" aria-atomic="true">@_message</div>
+
+<PhotoGallery TripId="TripId" OnSelected="ShowPlaceOfAsync" />
+
+@code {
+    private string _message = string.Empty;
+
+    /// <summary>The trip whose photos to show.</summary>
+    [Parameter, EditorRequired]
+    public Guid TripId { get; set; }
+
+    /// <summary>The markers of the trip, in the order the map was drawn with them.</summary>
+    [Parameter]
+    public IReadOnlyList<MarkerDto> Markers { get; set; } = [];
+
+    /// <summary>Shows a place on the map; <c>false</c> when it cannot. Without it there is no map.</summary>
+    [Parameter]
+    public Func<MapPlace, ValueTask<bool>>? ShowPlace { get; set; }
+
+    /// <summary>Removes the temporary marker from the map; <c>false</c> when there is no map.</summary>
+    [Parameter]
+    public Func<ValueTask<bool>>? ClearPlace { get; set; }
+
+    private async Task ShowPlaceOfAsync(PhotoDto photo)
+    {
+        var place = PhotoPlaces.Find(photo, Markers);
+        if (place is null)
+        {
+            // Whatever the map still shows from the photo before must not pass for this photo's place.
+            if (ClearPlace is not null)
+            {
+                await ClearPlace();
+            }
+
+            _message = $"Location unknown for {photo.FileName}";
+            return;
+        }
+
+        var shown = ShowPlace is not null && await ShowPlace(place);
+        _message = shown
+            ? $"Showing the place of {photo.FileName} on the map"
+            : $"The map is not available, so the place of {photo.FileName} cannot be shown";
+    }
+}

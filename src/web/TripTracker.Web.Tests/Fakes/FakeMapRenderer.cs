@@ -16,7 +16,7 @@ internal sealed class FakeMapRenderer : IMapRenderer
     /// <summary>Drawing finishes only when this task does.</summary>
     public Task Drawing { get; set; } = Task.CompletedTask;
 
-    public async ValueTask<IAsyncDisposable?> RenderAsync(
+    public async ValueTask<IMapView?> RenderAsync(
         ElementReference container,
         IReadOnlyList<MapPoint> route,
         IReadOnlyList<MapMarker> markers)
@@ -28,7 +28,7 @@ internal sealed class FakeMapRenderer : IMapRenderer
     }
 }
 
-internal sealed class FakeMap : IAsyncDisposable
+internal sealed class FakeMap : IMapView
 {
     public FakeMap(IReadOnlyList<MapPoint> route, IReadOnlyList<MapMarker> markers)
     {
@@ -41,6 +41,27 @@ internal sealed class FakeMap : IAsyncDisposable
     public IReadOnlyList<MapMarker> Markers { get; }
 
     public int Disposals { get; private set; }
+
+    /// <summary>Every place the map was asked to show, in order.</summary>
+    public List<MapPlace> Places { get; } = [];
+
+    /// <summary>How many times the temporary marker was asked to go.</summary>
+    public int PlaceClears { get; private set; }
+
+    /// <summary>When false, the map cannot show a place.</summary>
+    public bool CanShowPlaces { get; set; } = true;
+
+    public ValueTask<bool> ShowPlaceAsync(MapPlace place)
+    {
+        Places.Add(place);
+        return ValueTask.FromResult(CanShowPlaces);
+    }
+
+    public ValueTask ClearPlaceAsync()
+    {
+        PlaceClears++;
+        return ValueTask.CompletedTask;
+    }
 
     public ValueTask DisposeAsync()
     {
