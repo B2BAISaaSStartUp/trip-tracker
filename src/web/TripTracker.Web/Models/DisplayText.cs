@@ -13,6 +13,9 @@ public static class DisplayText
     /// <summary>The day of a moment in UTC, such as <c>1 Jul 2026</c>, so that it does not depend on the time zone.</summary>
     public static string Date(DateTimeOffset moment) => Date(DateOnly.FromDateTime(moment.UtcDateTime));
 
+    /// <summary>The first 8 characters of an id, enough to tell ids apart on screen. The full id belongs in a title.</summary>
+    public static string ShortId(Guid id) => id.ToString("D", CultureInfo.InvariantCulture)[..8];
+
     /// <summary>How many days a trip lasts, both its first and last day included.</summary>
     public static string Days(DateOnly start, DateOnly end)
     {

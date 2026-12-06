@@ -101,9 +101,30 @@ public sealed class AdminRoutingTests : IAsyncLifetime
         Assert.Empty(_api.AdminUserQueries);
     }
 
+    [Fact]
+    public void TripsPage_Guest_RedirectsToLogin()
+    {
+        Open("admin/trips");
+
+        Assert.Equal("login", Address());
+    }
+
+    [Fact]
+    public void TripsPage_OrdinaryUser_ShowsAccessDeniedAndAsksTheApiForNothing()
+    {
+        _authorization.SetAuthorized("Ann");
+        _authorization.SetRoles("User");
+
+        var app = Open("admin/trips");
+
+        Assert.Equal("Access denied", app.Find("h1").TextContent.Trim());
+        Assert.Empty(_api.AdminTripQueries);
+    }
+
     [Theory]
     [InlineData(typeof(Admin))]
     [InlineData(typeof(AdminUsers))]
+    [InlineData(typeof(AdminTrips))]
     public void AdminPages_RequireTheAdministratorRole(Type page)
     {
         var attribute = page.GetCustomAttribute<AuthorizeAttribute>();

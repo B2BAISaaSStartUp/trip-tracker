@@ -1,0 +1,210 @@
+@page "/admin/trips"
+@using TripTracker.SharedKernel.TripTracker.Core
+@using TripTracker.SharedKernel.TripTracker.Framework
+@using TripTracker.SharedKernel.TripTracker.Trips
+@* The role check here only decides what the browser shows. The API admits administrators only, on every call. *@
+@attribute [Authorize(Roles = RoleNames.ADMIN)]
+@implements IDisposable
+@inject IApiClient Api
+
+<PageTitle>Trips - Administration - TripTracker</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" GutterBottom="true">Trips</MudText>
+<AdminSections Current="trips" />
+
+<MudText Class="mb-4">Public trips and trips hidden by moderation. A hidden trip is seen by its owner only.</MudText>
+
+@if (_loading)
+{
+    <MudProgressCircular Indeterminate="true" aria-label="Loading the trips" />
+}
+else if (_loadError is not null)
+{
+    <ErrorAlert Errors="@([_loadError])" />
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => LoadAsync(_pageNumber, true))">Try again</MudButton>
+}
+else if (_trips is { Items.Count: 0 })
+{
+    <MudText Typo="Typo.h6" HtmlTag="h2">No trips to moderate</MudText>
+    <MudText>No trip is public or hidden at the moment.</MudText>
+}
+else if (_trips is not null)
+{
+    <MudTable Items="_trips.Items"
+              Hover="true"
+              Breakpoint="Breakpoint.Sm"
+              Class="trips-table"
+              RowClassFunc="@((trip, _) => trip.IsHidden ? "admin-row-hidden" : "")">
+        <HeaderContent>
+            <MudTh>Title</MudTh>
+            <MudTh>Owner</MudTh>
+            <MudTh>Start date</MudTh>
+            <MudTh>End date</MudTh>
+            <MudTh>Access</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Title"><span class="admin-text">@context.Title</span></MudTd>
+            <MudTd DataLabel="Owner"><span class="admin-owner" title="@context.OwnerId">@DisplayText.ShortId(context.OwnerId)</span></MudTd>
+            <MudTd DataLabel="Start date">@DisplayText.Date(context.StartDate)</MudTd>
+            <MudTd DataLabel="End date">@DisplayText.Date(context.EndDate)</MudTd>
+            <MudTd DataLabel="Access">@DisplayText.Access(context.AccessLevel)</MudTd>
+            <MudTd DataLabel="Status">@(context.IsHidden ? "Hidden" : "Visible")</MudTd>
+            <MudTd DataLabel="Actions">
+                @{
+                    var trip = context;
+                }
+                @if (trip.IsHidden)
+                {
+                    <ConfirmableAction Label="Restore"
+                                       Subject="@trip.Title"
+                                       Question="Make this trip visible again?"
+                                       Color="Color.Primary"
+                                       Confirming="@(_confirmingId == trip.Id)"
+                                       Busy="Busy"
+                                       OnAsk="@(() => Ask(trip.Id))"
+                                       OnConfirm="@(() => ChangeAsync(trip))"
+                                       OnCancel="Cancel" />
+                }
+                else
+                {
+                    <ConfirmableAction Label="Hide"
+                                       Subject="@trip.Title"
+                                       Question="Hide this trip from everyone except its owner?"
+                                       Color="Color.Error"
+                                       Confirming="@(_confirmingId == trip.Id)"
+                                       Busy="Busy"
+                                       UnavailableReason="@(trip.AccessLevel == TripAccessLevel.Public ? null : "Only public trips can be hidden.")"
+                                       OnAsk="@(() => Ask(trip.Id))"
+                                       OnConfirm="@(() => ChangeAsync(trip))"
+                                       OnCancel="Cancel" />
+                }
+                @if (_rowMessages.TryGetValue(trip.Id, out var message))
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Error" role="alert" Class="mt-1">@message</MudText>
+                }
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+
+    <Pager Page="_trips.Page" PageSize="_trips.PageSize" TotalCount="_trips.TotalCount" Noun="trips"
+           Disabled="Busy" OnPageChanged="@(page => LoadAsync(page, false))"
+           OnRefresh="@(() => LoadAsync(_pageNumber, false))" />
+}
+
+@code {
+    private readonly CancellationTokenSource _disposed = new();
+    private readonly Dictionary<Guid, string> _rowMessages = [];
+
+    private bool _loading = true;
+    private bool _refreshing;
+    private Guid? _busyId;
+    private Guid? _confirmingId;
+    private int _pageNumber = 1;
+    private ApiError? _loadError;
+    private PagedList<ModerationTripDto>? _trips;
+
+    private bool Busy => _loading || _refreshing || _busyId is not null;
+
+    protected override Task OnInitializedAsync() => LoadAsync(1, true);
+
+    public void Dispose()
+    {
+        _disposed.Cancel();
+        _disposed.Dispose();
+    }
+
+    private void Ask(Guid id)
+    {
+        _confirmingId = id;
+        _rowMessages.Remove(id);
+    }
+
+    private void Cancel() => _confirmingId = null;
+
+    // A 401 needs no handling here: BearerTokenHandler ends the session, which redirects to the login page.
+    private async Task LoadAsync(int page, bool showSpinner)
+    {
+        _confirmingId = null;
+        _rowMessages.Clear();
+        _loading = showSpinner;
+        _refreshing = !showSpinner;
+        _loadError = null;
+
+        try
+        {
+            var result = await Api.GetAdminTripsAsync(new ListModerationTripsQuery { Page = page }, _disposed.Token);
+            if (_disposed.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (!result.IsSuccess)
+            {
+                _trips = null;
+                _loadError = AdminMessages.Load(result.Errors);
+            }
+            else if (result.Value.Items.Count == 0 && result.Value.TotalCount > 0 && page > 1)
+            {
+                // The last trips of the page are gone, for example after the owners' changes.
+                var lastPage = (int)Math.Max(1, (result.Value.TotalCount + result.Value.PageSize - 1) / result.Value.PageSize);
+                await LoadAsync(Math.Min(lastPage, page - 1), false);
+                return;
+            }
+            else
+            {
+                _trips = result.Value;
+                _pageNumber = result.Value.Page;
+            }
+        }
+        catch (OperationCanceledException) when (_disposed.IsCancellationRequested)
+        {
+            return;
+        }
+
+        _loading = false;
+        _refreshing = false;
+    }
+
+    private async Task ChangeAsync(ModerationTripDto trip)
+    {
+        if (Busy)
+        {
+            return;
+        }
+
+        _busyId = trip.Id;
+        _confirmingId = null;
+        _rowMessages.Remove(trip.Id);
+
+        try
+        {
+            var result = trip.IsHidden
+                ? await Api.RestoreTripAsync(trip.Id, _disposed.Token)
+                : await Api.HideTripAsync(trip.Id, _disposed.Token);
+            if (_disposed.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (result.IsSuccess)
+            {
+                await LoadAsync(_pageNumber, false);
+            }
+            else
+            {
+                // Always fixed wording chosen by the error code, never the text of the server.
+                _rowMessages[trip.Id] = AdminMessages.Action(result.Errors);
+            }
+        }
+        catch (OperationCanceledException) when (_disposed.IsCancellationRequested)
+        {
+            return;
+        }
+        finally
+        {
+            _busyId = null;
+        }
+    }
+}

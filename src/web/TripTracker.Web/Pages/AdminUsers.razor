@@ -72,7 +72,8 @@ else if (_users is not null)
     </MudTable>
 
     <Pager Page="_users.Page" PageSize="_users.PageSize" TotalCount="_users.TotalCount" Noun="users"
-           Disabled="Busy" OnPageChanged="@(page => LoadAsync(page, false))" />
+           Disabled="Busy" OnPageChanged="@(page => LoadAsync(page, false))"
+           OnRefresh="@(() => LoadAsync(_pageNumber, false))" />
 }
 
 @code {

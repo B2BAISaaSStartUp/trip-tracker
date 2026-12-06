@@ -18,6 +18,9 @@ public sealed class AdminUsersPageTests : IAsyncLifetime
     // The account id inside TestTokens, which are built like the tokens the API issues.
     private static readonly Guid SignedInId = Guid.Parse("6f0c1e4a-3b7d-4c52-9a1e-8d2f5b7c9e10");
 
+    // A first render in a fresh process is slow, so the default wait of one second is too short.
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
     private readonly BunitContext _context = new();
     private readonly FakeApiClient _api = new();
     private readonly BunitAuthorizationContext _authorization;
@@ -119,7 +122,7 @@ public sealed class AdminUsersPageTests : IAsyncLifetime
 
         Button(RowOf(page, "ann@example.com"), "Confirm").Click();
 
-        page.WaitForAssertion(() => Assert.Contains("Blocked", RowOf(page, "ann@example.com").TextContent, StringComparison.Ordinal));
+        page.WaitForAssertion(() => Assert.Contains("Blocked", RowOf(page, "ann@example.com").TextContent, StringComparison.Ordinal), Patience);
         Assert.Equal([("block", ann.Id)], _api.Actions);
         Assert.Equal(2, _api.AdminUserQueries.Count);
         Assert.Equal(["Unblock"], RowOf(page, "ann@example.com").QuerySelectorAll("button").Select(b => b.TextContent.Trim()));
@@ -136,7 +139,7 @@ public sealed class AdminUsersPageTests : IAsyncLifetime
 
         Button(RowOf(page, "bob@example.com"), "Confirm").Click();
 
-        page.WaitForAssertion(() => Assert.Contains("Active", RowOf(page, "bob@example.com").TextContent, StringComparison.Ordinal));
+        page.WaitForAssertion(() => Assert.Contains("Active", RowOf(page, "bob@example.com").TextContent, StringComparison.Ordinal), Patience);
         Assert.Equal([("unblock", bob.Id)], _api.Actions);
     }
 
@@ -179,12 +182,12 @@ public sealed class AdminUsersPageTests : IAsyncLifetime
     }
 
     [Fact]
-    public void Block_ApiCallRunning_DisablesEveryButtonAndCallsOnce()
+    public async Task Block_ApiCallRunning_DisablesEveryButtonAndCallsOnce()
     {
         var ann = TestAdmin.User("ann@example.com", "Ann");
         var bob = TestAdmin.User("bob@example.com", "Bob");
         var page = Open(ann, bob);
-        var running = new TaskCompletionSource<ApiResult>();
+        var running = new TaskCompletionSource<ApiResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         _api.ActionAnswers.Enqueue(running.Task);
         _api.AnswerAdminUsers(Success(TestAdmin.Page(1, 20, 2, ann with { IsBlocked = true }, bob)));
         Button(RowOf(page, "ann@example.com"), "Block").Click();
@@ -195,9 +198,10 @@ public sealed class AdminUsersPageTests : IAsyncLifetime
         Assert.All(page.FindAll("nav[aria-label='Pages'] button"), b => Assert.True(b.HasAttribute("disabled")));
         Assert.Single(_api.Actions);
 
-        running.SetResult(ApiResult.Success());
+        // Completed on the renderer's own dispatcher, where the page continues after its await.
+        await page.InvokeAsync(() => running.SetResult(ApiResult.Success()));
 
-        page.WaitForAssertion(() => Assert.Contains("Blocked", RowOf(page, "ann@example.com").TextContent, StringComparison.Ordinal));
+        page.WaitForAssertion(() => Assert.Contains("Blocked", RowOf(page, "ann@example.com").TextContent, StringComparison.Ordinal), Patience);
         Assert.Single(_api.Actions);
         Assert.DoesNotContain(page.FindAll("tbody button"), b => b.HasAttribute("disabled"));
     }
@@ -258,7 +262,7 @@ public sealed class AdminUsersPageTests : IAsyncLifetime
 
         PagerButton(page, "Next").Click();
 
-        page.WaitForAssertion(() => Assert.Contains("zed@example.com", page.Markup, StringComparison.Ordinal));
+        page.WaitForAssertion(() => Assert.Contains("zed@example.com", page.Markup, StringComparison.Ordinal), Patience);
         Assert.Equal([1, 2], _api.AdminUserQueries.Select(q => q.Page));
         Assert.True(PagerButton(page, "Next").HasAttribute("disabled"));
         Assert.False(PagerButton(page, "Previous").HasAttribute("disabled"));
@@ -273,7 +277,7 @@ public sealed class AdminUsersPageTests : IAsyncLifetime
 
         PagerButton(page, "Previous").Click();
 
-        page.WaitForAssertion(() => Assert.Contains("ann@example.com", page.Markup, StringComparison.Ordinal));
+        page.WaitForAssertion(() => Assert.Contains("ann@example.com", page.Markup, StringComparison.Ordinal), Patience);
         Assert.Equal([1, 1], _api.AdminUserQueries.Select(q => q.Page));
     }
 
@@ -292,8 +296,24 @@ public sealed class AdminUsersPageTests : IAsyncLifetime
 
         Button(RowOf(page, "zed@example.com"), "Confirm").Click();
 
-        page.WaitForAssertion(() => Assert.Contains("ann@example.com", page.Markup, StringComparison.Ordinal));
+        page.WaitForAssertion(() => Assert.Contains("ann@example.com", page.Markup, StringComparison.Ordinal), Patience);
         Assert.Equal([1, 2, 2, 1], _api.AdminUserQueries.Select(q => q.Page));
+    }
+
+    [Fact]
+    public void Refresh_Pressed_LoadsTheSamePageAgain()
+    {
+        _api.AnswerAdminUsers(Success(TestAdmin.Page(1, 20, 25, TestAdmin.User("ann@example.com", "Ann"))));
+        _api.AnswerAdminUsers(Success(TestAdmin.Page(2, 20, 25, TestAdmin.User("zed@example.com", "Zed"))));
+        _api.AnswerAdminUsers(Success(TestAdmin.Page(2, 20, 25, TestAdmin.User("yan@example.com", "Yan"))));
+        var page = _context.Render<AdminUsers>();
+        PagerButton(page, "Next").Click();
+        page.WaitForAssertion(() => Assert.Contains("zed@example.com", page.Markup, StringComparison.Ordinal), Patience);
+
+        PagerButton(page, "Refresh").Click();
+
+        page.WaitForAssertion(() => Assert.Contains("yan@example.com", page.Markup, StringComparison.Ordinal), Patience);
+        Assert.Equal([1, 2, 2], _api.AdminUserQueries.Select(q => q.Page));
     }
 
     [Fact]
@@ -328,7 +348,7 @@ public sealed class AdminUsersPageTests : IAsyncLifetime
 
         page.FindAll("button").Single(b => b.TextContent.Trim() == "Try again").Click();
 
-        page.WaitForAssertion(() => Assert.Single(page.FindAll("tbody tr")));
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("tbody tr")), Patience);
         Assert.Empty(page.FindAll("[role=alert]"));
     }
 

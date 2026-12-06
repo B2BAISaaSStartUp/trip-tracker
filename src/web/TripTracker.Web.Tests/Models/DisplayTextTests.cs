@@ -33,4 +33,10 @@ public class DisplayTextTests
 
         Assert.Equal("2 Nov 2026", DisplayText.Date(moment));
     }
+
+    [Fact]
+    public void ShortId_Guid_IsItsFirstEightCharacters()
+    {
+        Assert.Equal("6f0c1e4a", DisplayText.ShortId(Guid.Parse("6f0c1e4a-3b7d-4c52-9a1e-8d2f5b7c9e10")));
+    }
 }

@@ -14,9 +14,10 @@
     [
         ("overview", "admin", "Overview"),
         ("users", "admin/users", "Users"),
+        ("trips", "admin/trips", "Trips"),
     ];
 
-    /// <summary>The section that is open: <c>overview</c> or <c>users</c>.</summary>
+    /// <summary>The section that is open: <c>overview</c>, <c>users</c> or <c>trips</c>.</summary>
     [Parameter, EditorRequired]
     public string Current { get; set; } = "";
 }

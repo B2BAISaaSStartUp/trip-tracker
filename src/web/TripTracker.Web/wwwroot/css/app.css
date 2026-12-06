@@ -89,6 +89,17 @@ h1:focus {
   gap: 4px 8px;
 }
 
+/* An id is shortened on screen; selecting it takes one click. The full id is in its title. */
+.admin-owner {
+  font-family: monospace;
+  user-select: all;
+}
+
+/* A hidden trip is marked by its status text too; the shade only helps to find it. */
+.admin-row-hidden td {
+  background-color: var(--mud-palette-action-default-hover);
+}
+
 .admin-pager {
   display: flex;
   flex-wrap: wrap;
