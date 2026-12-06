@@ -7,8 +7,9 @@ namespace TripTracker.Tracking.Persistence;
 /// <summary>EF Core implementation of <see cref="ITrackPointRepository"/>.</summary>
 internal sealed class TrackPointRepository : ITrackPointRepository
 {
-    // One retry is enough: after it, every point of the batch is either stored by us or found as stored.
-    private const int MaxAttempts = 2;
+    // Point ids are derived from the trip and ClientPointId, so overlapping uploads insert in the same order and
+    // a retry normally follows one unique key conflict. One more attempt covers a deadlock from any other cause.
+    private const int MaxAttempts = 3;
 
     private readonly TrackingDbContext _db;
 
@@ -42,9 +43,9 @@ internal sealed class TrackPointRepository : ITrackPointRepository
                 await _db.SaveChangesAsync(ct);
                 return fresh.Count;
             }
-            catch (DbUpdateException e) when (attempt < MaxAttempts && IsUniqueViolation(e))
+            catch (Exception e) when (attempt < MaxAttempts && IsConflictWithAnotherUpload(e))
             {
-                // A retry of the same batch stored some of these points between our check and our insert.
+                // Another upload of the same points stored some of them between our check and our insert.
                 // Forget the failed inserts and check again.
                 _db.ChangeTracker.Clear();
             }
@@ -74,6 +75,20 @@ internal sealed class TrackPointRepository : ITrackPointRepository
     internal static IQueryable<TrackPoint> InRouteOrder(IQueryable<TrackPoint> points) =>
         points.OrderBy(p => p.RecordedAt).ThenBy(p => p.ReceivedAt).ThenBy(p => p.Id);
 
-    private static bool IsUniqueViolation(DbUpdateException e) =>
-        e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+    /// <summary>
+    /// A unique key conflict (23505) or a deadlock (40P01) anywhere in the chain: Npgsql wraps a deadlock, as a
+    /// transient failure, in an <see cref="InvalidOperationException"/> around the <see cref="DbUpdateException"/>.
+    /// </summary>
+    private static bool IsConflictWithAnotherUpload(Exception e)
+    {
+        for (var current = e; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.DeadlockDetected })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }
