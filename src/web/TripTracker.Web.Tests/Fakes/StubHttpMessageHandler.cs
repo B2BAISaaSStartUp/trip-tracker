@@ -27,6 +27,10 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
         string mediaType = "application/json") =>
         new(() => new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, mediaType) });
 
+    /// <summary>Answers with any content, for example bytes of an image.</summary>
+    public static StubHttpMessageHandler Responding(HttpStatusCode status, HttpContent content) =>
+        new(() => new HttpResponseMessage(status) { Content = content });
+
     public static StubHttpMessageHandler Throwing(Exception exception) => new(() => throw exception);
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

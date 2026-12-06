@@ -75,6 +75,81 @@ public sealed class TripMapTests : IAsyncLifetime
         Assert.Equal(1, Assert.Single(_renderer.Maps).Disposals);
     }
 
+    [Fact]
+    public async Task ShowPlace_MapDrawn_PassesThePlaceToTheMapWithoutDrawingAgain()
+    {
+        var map = Render();
+        var place = new MapPlace(49.85, 24.04, "IMG_1.jpg", "Where the photo was taken", null);
+
+        var shown = await map.InvokeAsync(() => map.Instance.ShowPlaceAsync(place).AsTask());
+        await map.InvokeAsync(() => map.Instance.ShowPlaceAsync(place).AsTask());
+
+        Assert.True(shown);
+        var drawn = Assert.Single(_renderer.Maps);
+        Assert.Equal([place, place], drawn.Places);
+        Assert.Equal(0, drawn.Disposals);
+    }
+
+    [Fact]
+    public async Task ShowPlace_MapCannotShowIt_SaysSo()
+    {
+        var map = Render();
+        _renderer.Maps[0].CanShowPlaces = false;
+
+        var shown = await map.InvokeAsync(() => map.Instance.ShowPlaceAsync(new MapPlace(1, 2, "a", "b", null)).AsTask());
+
+        Assert.False(shown);
+    }
+
+    [Fact]
+    public async Task ShowPlace_MapCouldNotBeDrawn_SaysSoAndDoesNotThrow()
+    {
+        _renderer.Fails = true;
+        var map = Render();
+
+        var shown = await map.InvokeAsync(() => map.Instance.ShowPlaceAsync(new MapPlace(1, 2, "a", "b", null)).AsTask());
+        var cleared = await map.InvokeAsync(() => map.Instance.ClearPlaceAsync().AsTask());
+
+        Assert.False(shown);
+        Assert.False(cleared);
+    }
+
+    [Fact]
+    public async Task ShowPlace_MapStillBeingDrawn_SaysNoMapYet()
+    {
+        var drawing = new TaskCompletionSource();
+        _renderer.Drawing = drawing.Task;
+        var map = Render();
+
+        var shown = await map.InvokeAsync(() => map.Instance.ShowPlaceAsync(new MapPlace(1, 2, "a", "b", null)).AsTask());
+
+        Assert.False(shown);
+        await map.InvokeAsync(drawing.SetResult);
+    }
+
+    [Fact]
+    public async Task ClearPlace_MapDrawn_AsksTheMapToDropItsTemporaryMarker()
+    {
+        var map = Render();
+
+        var cleared = await map.InvokeAsync(() => map.Instance.ClearPlaceAsync().AsTask());
+
+        Assert.True(cleared);
+        Assert.Equal(1, Assert.Single(_renderer.Maps).PlaceClears);
+    }
+
+    [Fact]
+    public async Task ShowPlace_MapRemoved_HasNoMapAnymore()
+    {
+        var instance = Render().Instance;
+        await _context.DisposeComponentsAsync();
+
+        var shown = await instance.ShowPlaceAsync(new MapPlace(1, 2, "a", "b", null));
+
+        Assert.False(shown);
+        Assert.Empty(Assert.Single(_renderer.Maps).Places);
+    }
+
     private IRenderedComponent<TripMap> Render() =>
         _context.Render<TripMap>(parameters => parameters
             .Add(m => m.Route, Route)

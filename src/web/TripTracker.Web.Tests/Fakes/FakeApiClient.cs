@@ -2,6 +2,7 @@ using TripTracker.SharedKernel.TripTracker.Administration;
 using TripTracker.SharedKernel.TripTracker.Core;
 using TripTracker.SharedKernel.TripTracker.Identity;
 using TripTracker.SharedKernel.TripTracker.Markers;
+using TripTracker.SharedKernel.TripTracker.Photos;
 using TripTracker.SharedKernel.TripTracker.Tracking;
 using TripTracker.SharedKernel.TripTracker.Trips;
 using TripTracker.Web.Models;
@@ -115,6 +116,71 @@ internal sealed class FakeApiClient : IApiClient
         TripPartRequests.Add(tripId);
         TripPartTokens.Add(ct);
         return Task.FromResult(MarkersResult);
+    }
+
+    /// <summary>The answer to <see cref="GetPhotosAsync"/>.</summary>
+    public ApiResult<IReadOnlyList<PhotoDto>> PhotosResult { get; set; } =
+        ApiResult<IReadOnlyList<PhotoDto>>.Success([]);
+
+    /// <summary>When set, the photos are answered by this task instead of <see cref="PhotosResult"/>.</summary>
+    public Task<ApiResult<IReadOnlyList<PhotoDto>>>? PhotosAnswer { get; set; }
+
+    /// <summary>The trip ids the photos were asked for, in call order.</summary>
+    public List<Guid> PhotoRequests { get; } = [];
+
+    /// <summary>The cancellation tokens passed to <see cref="GetPhotosAsync"/>, in call order.</summary>
+    public List<CancellationToken> PhotoTokens { get; } = [];
+
+    /// <summary>The cancellation tokens passed to <see cref="GetThumbnailAsync"/>, in call order.</summary>
+    public List<CancellationToken> ThumbnailTokens { get; } = [];
+
+    /// <summary>
+    /// Decides the answer to <see cref="GetThumbnailAsync"/> for a photo; by default every thumbnail arrives at once.
+    /// A task that is not complete keeps the tile waiting.
+    /// </summary>
+    public Func<Guid, Task<ApiResult<PhotoThumbnail>>> ThumbnailAnswer { get; set; } =
+        photoId => Task.FromResult(ApiResult<PhotoThumbnail>.Success(TestPhotos.Thumbnail(photoId)));
+
+    /// <summary>The trip and photo of every thumbnail asked for, in call order.</summary>
+    public List<(Guid TripId, Guid PhotoId)> ThumbnailRequests { get; } = [];
+
+    public Task<ApiResult<IReadOnlyList<PhotoDto>>> GetPhotosAsync(Guid tripId, CancellationToken ct = default)
+    {
+        PhotoRequests.Add(tripId);
+        PhotoTokens.Add(ct);
+        return PhotosAnswer ?? Task.FromResult(PhotosResult);
+    }
+
+    public Task<ApiResult<PhotoThumbnail>> GetThumbnailAsync(Guid tripId, Guid photoId, CancellationToken ct = default)
+    {
+        ThumbnailRequests.Add((tripId, photoId));
+        ThumbnailTokens.Add(ct);
+        return ThumbnailAnswer(photoId);
+    }
+
+    /// <summary>The trip id and share token of every guest call for the photos, in call order.</summary>
+    public List<(Guid TripId, string ShareToken)> SharedPhotoRequests { get; } = [];
+
+    /// <summary>The trip, photo and share token of every guest call for a thumbnail, in call order.</summary>
+    public List<(Guid TripId, Guid PhotoId, string ShareToken)> SharedThumbnailRequests { get; } = [];
+
+    public Task<ApiResult<IReadOnlyList<PhotoDto>>> GetSharedPhotosAsync(
+        Guid tripId,
+        string shareToken,
+        CancellationToken ct = default)
+    {
+        SharedPhotoRequests.Add((tripId, shareToken));
+        return PhotosAnswer ?? Task.FromResult(PhotosResult);
+    }
+
+    public Task<ApiResult<PhotoThumbnail>> GetSharedThumbnailAsync(
+        Guid tripId,
+        Guid photoId,
+        string shareToken,
+        CancellationToken ct = default)
+    {
+        SharedThumbnailRequests.Add((tripId, photoId, shareToken));
+        return ThumbnailAnswer(photoId);
     }
 
     public Task<ApiResult<SharedTripDto>> GetSharedTripAsync(string shareToken, CancellationToken ct = default)

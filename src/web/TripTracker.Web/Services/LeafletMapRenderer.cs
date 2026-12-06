@@ -22,7 +22,7 @@ public sealed class LeafletMapRenderer : IMapRenderer, IAsyncDisposable
     }
 
     /// <inheritdoc />
-    public async ValueTask<IAsyncDisposable?> RenderAsync(
+    public async ValueTask<IMapView?> RenderAsync(
         ElementReference container,
         IReadOnlyList<MapPoint> route,
         IReadOnlyList<MapMarker> markers)
@@ -48,13 +48,48 @@ public sealed class LeafletMapRenderer : IMapRenderer, IAsyncDisposable
         }
     }
 
-    private sealed class DrawnMap : IAsyncDisposable
+    private sealed class DrawnMap : IMapView
     {
         private IJSObjectReference? _map;
 
         public DrawnMap(IJSObjectReference map)
         {
             _map = map;
+        }
+
+        public async ValueTask<bool> ShowPlaceAsync(MapPlace place)
+        {
+            if (_map is not { } map)
+            {
+                return false;
+            }
+
+            try
+            {
+                await map.InvokeVoidAsync("showPlace", place);
+                return true;
+            }
+            catch (JSException)
+            {
+                return false;
+            }
+        }
+
+        public async ValueTask ClearPlaceAsync()
+        {
+            if (_map is not { } map)
+            {
+                return;
+            }
+
+            try
+            {
+                await map.InvokeVoidAsync("clearPlace");
+            }
+            catch (JSException)
+            {
+                // The marker stays until the next place or the end of the map; nothing else depends on it.
+            }
         }
 
         public async ValueTask DisposeAsync()

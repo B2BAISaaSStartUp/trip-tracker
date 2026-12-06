@@ -1,0 +1,203 @@
+@using TripTracker.SharedKernel.TripTracker.Photos
+@implements IDisposable
+@inject IApiClient Api
+
+@if (_loading)
+{
+    <MudProgressCircular Indeterminate="true" aria-label="Loading the photos" />
+}
+else if (_failed)
+{
+    @* A fixed text: whatever the API said stays off the screen. *@
+    <ErrorAlert Errors="@([ClientErrors.PhotosNotLoaded])" />
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="LoadAsync">Try again</MudButton>
+}
+else if (_tiles.Count == 0)
+{
+    <MudText>No photos yet</MudText>
+}
+else
+{
+    @if (_total > _tiles.Count)
+    {
+        <MudText Class="mb-2" role="status">Showing the first @_tiles.Count of @_total photos.</MudText>
+    }
+
+    <ul class="photo-grid">
+        @foreach (var tile in _tiles)
+        {
+            var photo = tile.Photo;
+            var selected = photo.Id == _selectedId;
+            <li @key="photo.Id">
+                <button type="button"
+                        class="photo-tile"
+                        aria-label="@($"Show the place of {photo.FileName} on the map")"
+                        aria-pressed="@(selected ? "true" : "false")"
+                        @onclick="() => SelectAsync(photo)">
+                    @if (tile.Status == ThumbnailStatus.Ready)
+                    {
+                        <img src="@tile.DataUrl" alt="@($"Photo {photo.FileName}")" />
+                    }
+                    else if (tile.Status == ThumbnailStatus.Loading)
+                    {
+                        <span class="photo-placeholder">Loading preview…</span>
+                    }
+                    else
+                    {
+                        <span class="photo-placeholder">Preview unavailable</span>
+                    }
+
+                    @if (selected)
+                    {
+                        <span class="photo-selected" aria-hidden="true">Selected</span>
+                    }
+                </button>
+                <span class="photo-caption" title="@photo.FileName">@photo.FileName</span>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    /// <summary>The most photos shown. The API lists all of them at once, and every one costs a request and memory.</summary>
+    public const int MaxPhotos = 24;
+
+    /// <summary>The most thumbnails asked for at the same time.</summary>
+    public const int MaxParallelRequests = 4;
+
+    private readonly List<Tile> _tiles = [];
+    private CancellationTokenSource? _cancellation;
+    private bool _loading = true;
+    private bool _failed;
+    private int _total;
+    private Guid? _selectedId;
+
+    /// <summary>The trip whose photos to show.</summary>
+    [Parameter, EditorRequired]
+    public Guid TripId { get; set; }
+
+    /// <summary>
+    /// The token of the share link the trip was opened with. When set, everything is asked for as a guest; otherwise
+    /// as the signed-in user.
+    /// </summary>
+    [Parameter]
+    public string? ShareToken { get; set; }
+
+    /// <summary>Raised each time a photo is chosen, also when it is the one chosen before.</summary>
+    [Parameter]
+    public EventCallback<PhotoDto> OnSelected { get; set; }
+
+    public void Dispose() => CancelLoading();
+
+    // Loaded once: whoever shows another trip gives the page a new @key.
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    // A 401 needs no handling here: BearerTokenHandler ends the session, which redirects to the login page.
+    private async Task LoadAsync()
+    {
+        CancelLoading();
+        _cancellation = new CancellationTokenSource();
+        var token = _cancellation.Token;
+
+        _loading = true;
+        _failed = false;
+        _selectedId = null;
+        _total = 0;
+        _tiles.Clear();
+
+        try
+        {
+            var result = ShareToken is null
+                ? await Api.GetPhotosAsync(TripId, token)
+                : await Api.GetSharedPhotosAsync(TripId, ShareToken, token);
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            _loading = false;
+            if (!result.IsSuccess)
+            {
+                _failed = true;
+                return;
+            }
+
+            _total = result.Value.Count;
+
+            // A photo without a thumbnail (HEIC cannot be decoded) is not asked for one.
+            _tiles.AddRange(result.Value.Take(MaxPhotos).Select(photo => new Tile(photo)));
+            StateHasChanged();
+
+            await LoadThumbnailsAsync(token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+    }
+
+    private async Task LoadThumbnailsAsync(CancellationToken token)
+    {
+        using var gate = new SemaphoreSlim(MaxParallelRequests);
+        await Task.WhenAll(_tiles.Where(tile => tile.Status == ThumbnailStatus.Loading)
+            .Select(tile => LoadThumbnailAsync(tile, gate, token)));
+    }
+
+    private async Task LoadThumbnailAsync(Tile tile, SemaphoreSlim gate, CancellationToken token)
+    {
+        await gate.WaitAsync(token);
+        try
+        {
+            var result = ShareToken is null
+                ? await Api.GetThumbnailAsync(TripId, tile.Photo.Id, token)
+                : await Api.GetSharedThumbnailAsync(TripId, tile.Photo.Id, ShareToken, token);
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            // Whatever went wrong, this tile only says so; the others are not affected.
+            tile.Status = result.IsSuccess ? ThumbnailStatus.Ready : ThumbnailStatus.Unavailable;
+            tile.DataUrl = result.IsSuccess ? result.Value.DataUrl : null;
+            StateHasChanged();
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task SelectAsync(PhotoDto photo)
+    {
+        _selectedId = photo.Id;
+        await OnSelected.InvokeAsync(photo);
+    }
+
+    private void CancelLoading()
+    {
+        _cancellation?.Cancel();
+        _cancellation?.Dispose();
+        _cancellation = null;
+    }
+
+    private enum ThumbnailStatus
+    {
+        Loading,
+        Ready,
+        Unavailable,
+    }
+
+    private sealed class Tile
+    {
+        public Tile(PhotoDto photo)
+        {
+            Photo = photo;
+            Status = photo.HasThumbnail ? ThumbnailStatus.Loading : ThumbnailStatus.Unavailable;
+        }
+
+        public PhotoDto Photo { get; }
+
+        public ThumbnailStatus Status { get; set; }
+
+        public string? DataUrl { get; set; }
+    }
+}

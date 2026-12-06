@@ -7,6 +7,10 @@ const stylesheetIntegrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=
 const scriptIntegrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
 
 const routeColor = '#594ae2';
+const placeColor = '#d81b60';
+
+// A place is shown at least this close, but a map that is zoomed in further is not zoomed out.
+const placeZoom = 15;
 
 let leaflet;
 
@@ -64,11 +68,11 @@ export async function createMap(container, route, markers) {
     L.circleMarker(line[0], { color: routeColor, radius: 6 }).addTo(map);
   }
 
-  for (const marker of markers) {
+  // In the order of the markers given, so that a place can name one by its position.
+  const markerLayers = markers.map((marker) =>
     L.marker([marker.latitude, marker.longitude], { title: marker.title, alt: marker.title })
       .bindPopup(popupContent(marker))
-      .addTo(map);
-  }
+      .addTo(map));
 
   const places = line.concat(markers.map((marker) => [marker.latitude, marker.longitude]));
   map.fitBounds(places, { padding: [24, 24], maxZoom: 16 });
@@ -77,7 +81,32 @@ export async function createMap(container, route, markers) {
   const observer = new ResizeObserver(() => map.invalidateSize());
   observer.observe(container);
 
+  // The temporary marker of a place that has no marker of the trip: never one of the trip's markers.
+  let placeMarker;
+
+  function clearPlace() {
+    placeMarker?.remove();
+    placeMarker = undefined;
+  }
+
   return {
+    // The map is usually far above the photos, so it is brought into view when it is not.
+    showPlace(place) {
+      clearPlace();
+      container.scrollIntoView({ block: 'nearest' });
+
+      let layer = markerLayers[place.markerIndex];
+      if (!layer) {
+        placeMarker = L.circleMarker([place.latitude, place.longitude], { color: placeColor, radius: 10 })
+          .bindPopup(popupContent(place))
+          .addTo(map);
+        layer = placeMarker;
+      }
+
+      map.setView(layer.getLatLng(), Math.max(map.getZoom(), placeZoom));
+      layer.openPopup();
+    },
+    clearPlace,
     dispose() {
       observer.disconnect();
       map.remove();

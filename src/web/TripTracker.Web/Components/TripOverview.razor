@@ -74,7 +74,7 @@ else
 }
 else if (_mapData.Route.Count > 0 || _mapData.Markers.Count > 0)
 {
-    <TripMap @key="_mapData" Route="_mapData.Route" Markers="_mapData.Markers" />
+    <TripMap @ref="_tripMap" @key="_mapData" Route="_mapData.Route" Markers="_mapData.Markers" />
 }
 
 @* The list says what the map shows, also to those who cannot use the map. *@
@@ -108,6 +108,16 @@ else
     </MudTable>
 }
 
+@if (ShowPhotos)
+{
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mt-6" GutterBottom="true">Photos</MudText>
+    <TripPhotos TripId="TripId"
+                ShareToken="@ShareToken"
+                Markers="@(_markers is { IsSuccess: true } ? _markers.Value : [])"
+                ShowPlace="ShowOnMapAsync"
+                ClearPlace="ClearOnMapAsync" />
+}
+
 @code {
     private readonly CancellationTokenSource _cancellation = new();
 
@@ -118,6 +128,9 @@ else
 
     // Set once the route and the markers have both answered, so that the map is drawn once.
     private MapData? _mapData;
+
+    // The map on the page, once there is one.
+    private TripMap? _tripMap;
 
     /// <summary>The trip whose route, summary and markers to load.</summary>
     [Parameter, EditorRequired]
@@ -145,6 +158,16 @@ else
     /// </summary>
     [Parameter]
     public string? ShareToken { get; set; }
+
+    /// <summary>Whether to show the photos of the trip. Off by default.</summary>
+    [Parameter]
+    public bool ShowPhotos { get; set; }
+
+    private async ValueTask<bool> ShowOnMapAsync(MapPlace place) =>
+        _tripMap is not null && await _tripMap.ShowPlaceAsync(place);
+
+    private async ValueTask<bool> ClearOnMapAsync() =>
+        _tripMap is not null && await _tripMap.ClearPlaceAsync();
 
     private TrackSummaryDto? Statistics => _summary is { IsSuccess: true } ? _summary.Value : null;
 
