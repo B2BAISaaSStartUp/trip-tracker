@@ -13,6 +13,33 @@ public static class DisplayText
     /// <summary>The day of a moment in UTC, such as <c>1 Jul 2026</c>, so that it does not depend on the time zone.</summary>
     public static string Date(DateTimeOffset moment) => Date(DateOnly.FromDateTime(moment.UtcDateTime));
 
+    /// <summary>A count with thousands separators, such as <c>1,234</c>.</summary>
+    public static string Count(long count) => count.ToString("N0", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// A size in bytes such as <c>512 B</c>, <c>1.5 KB</c>, <c>12.3 MB</c> or <c>4.0 GB</c>, with 1024 bytes to a
+    /// kilobyte. The unit moves up when rounding would show 1024 of the smaller one.
+    /// </summary>
+    public static string Bytes(long bytes)
+    {
+        if (bytes < 1024)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{Math.Max(bytes, 0)} B");
+        }
+
+        string[] units = ["KB", "MB", "GB", "TB"];
+        double value = bytes;
+        var unit = -1;
+        do
+        {
+            value /= 1024;
+            unit++;
+        }
+        while (Math.Round(value, 1) >= 1024 && unit < units.Length - 1);
+
+        return string.Create(CultureInfo.InvariantCulture, $"{value:0.0} {units[unit]}");
+    }
+
     /// <summary>The first 8 characters of an id, enough to tell ids apart on screen. The full id belongs in a title.</summary>
     public static string ShortId(Guid id) => id.ToString("D", CultureInfo.InvariantCulture)[..8];
 

@@ -5,7 +5,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Services;
+using TripTracker.SharedKernel.TripTracker.Administration;
 using TripTracker.SharedKernel.TripTracker.Framework;
+using TripTracker.Web.Models;
 using TripTracker.Web.Pages;
 using TripTracker.Web.Services;
 using TripTracker.Web.Tests.Fakes;
@@ -54,6 +56,7 @@ public sealed class AdminRoutingTests : IAsyncLifetime
 
         Assert.Equal("Access denied", app.Find("h1").TextContent.Trim());
         Assert.Equal("admin", Address());
+        Assert.Equal(0, _api.StatisticsCalls);
         Assert.DoesNotContain("Administration", app.Find("main").TextContent, StringComparison.Ordinal);
         Assert.DoesNotContain(app.FindAll("nav a"), a => a.TextContent.Trim() == "Admin");
     }
@@ -73,6 +76,7 @@ public sealed class AdminRoutingTests : IAsyncLifetime
     {
         _authorization.SetAuthorized("Root");
         _authorization.SetRoles("Admin");
+        _api.AnswerStatistics(ApiResult<SystemStatisticsDto>.Success(new SystemStatisticsDto(1, 2, 3)));
 
         var app = Open("admin");
 
