@@ -1,6 +1,11 @@
+@using TripTracker.SharedKernel.TripTracker.Framework
 <MudNavMenu aria-label="Main">
     <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Home</MudNavLink>
     <MudNavLink Href="trips" Icon="@Icons.Material.Filled.Map">My trips</MudNavLink>
+    @* Only a convenience: the API admits administrators only, whatever this menu shows. *@
+    <AuthorizeView Roles="@RoleNames.ADMIN">
+        <MudNavLink Href="admin" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.AdminPanelSettings">Admin</MudNavLink>
+    </AuthorizeView>
     <AuthorizeView>
         <NotAuthorized>
             <MudNavLink Href="login" Icon="@Icons.Material.Filled.Login">Log in</MudNavLink>

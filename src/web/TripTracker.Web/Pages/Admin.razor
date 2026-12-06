@@ -1,0 +1,10 @@
+@page "/admin"
+@using TripTracker.SharedKernel.TripTracker.Framework
+@* The role check here only decides what the browser shows. The API admits administrators only, on every call. *@
+@attribute [Authorize(Roles = RoleNames.ADMIN)]
+
+<PageTitle>Administration - TripTracker</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" GutterBottom="true">Administration</MudText>
+
+<MudText>Accounts, trip moderation and system totals.</MudText>
