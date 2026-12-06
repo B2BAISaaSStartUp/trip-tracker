@@ -1,0 +1,23 @@
+<nav aria-label="Admin sections" class="admin-sections">
+    @foreach (var item in Sections)
+    {
+        var current = item.Key == Current;
+        <MudLink Href="@item.Href"
+                 Underline="@(current ? Underline.Always : Underline.Hover)"
+                 Class="@(current ? "admin-section-current" : null)"
+                 aria-current="@(current ? "page" : null)">@item.Label</MudLink>
+    }
+</nav>
+
+@code {
+    private static readonly (string Key, string Href, string Label)[] Sections =
+    [
+        ("overview", "admin", "Overview"),
+        ("users", "admin/users", "Users"),
+        ("trips", "admin/trips", "Trips"),
+    ];
+
+    /// <summary>The section that is open: <c>overview</c>, <c>users</c> or <c>trips</c>.</summary>
+    [Parameter, EditorRequired]
+    public string Current { get; set; } = "";
+}

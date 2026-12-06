@@ -1,0 +1,91 @@
+@page "/admin"
+@using TripTracker.SharedKernel.TripTracker.Administration
+@using TripTracker.SharedKernel.TripTracker.Framework
+@* The role check here only decides what the browser shows. The API admits administrators only, on every call. *@
+@attribute [Authorize(Roles = RoleNames.ADMIN)]
+@implements IDisposable
+@inject IApiClient Api
+
+<PageTitle>Administration - TripTracker</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" GutterBottom="true">Administration</MudText>
+<AdminSections Current="overview" />
+
+<MudText Typo="Typo.h6" HtmlTag="h2" GutterBottom="true">System totals</MudText>
+
+@* The statistics have their own loading and error state, so a failure here never hides the other sections above. *@
+@if (_loading)
+{
+    <MudProgressCircular Indeterminate="true" aria-label="Loading the statistics" />
+}
+else if (_error is not null)
+{
+    <ErrorAlert Errors="@([_error])" />
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="LoadAsync">Try again</MudButton>
+}
+else if (_statistics is not null)
+{
+    <dl class="trip-facts">
+        <div>
+            <dt>Users</dt>
+            <dd>@DisplayText.Count(_statistics.UserCount)</dd>
+        </div>
+        <div>
+            <dt>Trips</dt>
+            <dd>@DisplayText.Count(_statistics.TripCount)</dd>
+        </div>
+        <div>
+            <dt>Photo storage</dt>
+            <dd title="@($"{DisplayText.Count(_statistics.StorageBytes)} bytes")">@DisplayText.Bytes(_statistics.StorageBytes)</dd>
+        </div>
+    </dl>
+    <MudText Typo="Typo.body2">Users include administrators and blocked accounts. Trips include private and hidden ones. Storage counts the original photo files only.</MudText>
+}
+
+@code {
+    private readonly CancellationTokenSource _disposed = new();
+
+    private bool _loading = true;
+    private ApiError? _error;
+    private SystemStatisticsDto? _statistics;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    public void Dispose()
+    {
+        _disposed.Cancel();
+        _disposed.Dispose();
+    }
+
+    // A 401 needs no handling here: BearerTokenHandler ends the session, which redirects to the login page.
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+
+        try
+        {
+            var result = await Api.GetAdminStatisticsAsync(_disposed.Token);
+            if (_disposed.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (result.IsSuccess)
+            {
+                _statistics = result.Value;
+            }
+            else
+            {
+                _statistics = null;
+                _error = AdminMessages.Load(result.Errors);
+            }
+        }
+        catch (OperationCanceledException) when (_disposed.IsCancellationRequested)
+        {
+            return;
+        }
+
+        _loading = false;
+    }
+}

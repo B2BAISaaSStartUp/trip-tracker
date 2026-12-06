@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using TripTracker.SharedKernel.TripTracker.Administration;
 using TripTracker.SharedKernel.TripTracker.Core;
 using TripTracker.SharedKernel.TripTracker.Identity;
 using TripTracker.SharedKernel.TripTracker.Markers;
@@ -94,6 +95,52 @@ public sealed class ApiClient : IApiClient
             $"api/trips/{tripId}/markers?shareToken={Uri.EscapeDataString(shareToken)}",
             ct);
 
+    /// <inheritdoc />
+    public Task<ApiResult<PagedList<UserDto>>> GetAdminUsersAsync(ListUsersQuery query, CancellationToken ct = default)
+    {
+        var route = $"api/admin/users?page={query.Page}&pageSize={query.PageSize}";
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            route += $"&search={Uri.EscapeDataString(query.Search)}";
+        }
+
+        return GetAsync<PagedList<UserDto>>(route, ct);
+    }
+
+    /// <inheritdoc />
+    public Task<ApiResult> BlockUserAsync(Guid userId, CancellationToken ct = default) =>
+        SendActionAsync(new HttpRequestMessage(HttpMethod.Put, $"api/admin/users/{userId}/block"), ct);
+
+    /// <inheritdoc />
+    public Task<ApiResult> UnblockUserAsync(Guid userId, CancellationToken ct = default) =>
+        SendActionAsync(new HttpRequestMessage(HttpMethod.Delete, $"api/admin/users/{userId}/block"), ct);
+
+    /// <inheritdoc />
+    public Task<ApiResult<PagedList<ModerationTripDto>>> GetAdminTripsAsync(
+        ListModerationTripsQuery query,
+        CancellationToken ct = default)
+    {
+        var route = $"api/admin/trips?page={query.Page}&pageSize={query.PageSize}";
+        if (query.Hidden is { } hidden)
+        {
+            route += hidden ? "&hidden=true" : "&hidden=false";
+        }
+
+        return GetAsync<PagedList<ModerationTripDto>>(route, ct);
+    }
+
+    /// <inheritdoc />
+    public Task<ApiResult> HideTripAsync(Guid tripId, CancellationToken ct = default) =>
+        SendActionAsync(new HttpRequestMessage(HttpMethod.Put, $"api/admin/trips/{tripId}/hidden"), ct);
+
+    /// <inheritdoc />
+    public Task<ApiResult> RestoreTripAsync(Guid tripId, CancellationToken ct = default) =>
+        SendActionAsync(new HttpRequestMessage(HttpMethod.Delete, $"api/admin/trips/{tripId}/hidden"), ct);
+
+    /// <inheritdoc />
+    public Task<ApiResult<SystemStatisticsDto>> GetAdminStatisticsAsync(CancellationToken ct = default) =>
+        GetAsync<SystemStatisticsDto>("api/admin/statistics", ct);
+
     private Task<ApiResult<T>> GetAsync<T>(string route, CancellationToken ct)
         where T : class =>
         SendAsync<T>(new HttpRequestMessage(HttpMethod.Get, route), ct);
@@ -113,32 +160,61 @@ public sealed class ApiClient : IApiClient
     private async Task<ApiResult<T>> SendAsync<T>(HttpRequestMessage request, CancellationToken ct)
         where T : class
     {
+        var response = await TransportAsync(request, ct);
+        return response.Failure is { } failure
+            ? ApiResult<T>.Failure([failure])
+            : Read<T>(response.Status, response.Body);
+    }
+
+    /// <summary>Sends a request whose success carries no value: the API answers 204 with an empty body.</summary>
+    private async Task<ApiResult> SendActionAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        var response = await TransportAsync(request, ct);
+        if (response.Failure is { } failure)
+        {
+            return ApiResult.Failure([failure]);
+        }
+
+        if (Parse<object>(response.Body)?.Errors is { Count: > 0 } errors)
+        {
+            return ApiResult.Failure(errors.Select(Sanitize).ToList());
+        }
+
+        return IsSuccessStatus(response.Status) ? ApiResult.Success() : ApiResult.Failure([FromStatus(response.Status)]);
+    }
+
+    private async Task<RawResponse> TransportAsync(HttpRequestMessage request, CancellationToken ct)
+    {
         using (request)
         {
             try
             {
                 using var response = await _http.SendAsync(request, ct);
                 var body = await response.Content.ReadAsStringAsync(ct);
-                return Read<T>(response.StatusCode, body);
+                return new RawResponse(response.StatusCode, body, null);
             }
             catch (HttpRequestException)
             {
                 // In the browser this also covers a request blocked by CORS.
-                return ApiResult<T>.Failure([new ApiError(
+                return Unanswered(new ApiError(
                     "client.network.unreachable",
                     "Could not reach the server. Check your connection and try again.",
-                    ErrorType.FAILURE)]);
+                    ErrorType.FAILURE));
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
                 // HttpClient reports its own timeout as a cancellation.
-                return ApiResult<T>.Failure([new ApiError(
+                return Unanswered(new ApiError(
                     "client.network.timeout",
                     "The server took too long to answer. Try again.",
-                    ErrorType.FAILURE)]);
+                    ErrorType.FAILURE));
             }
         }
     }
+
+    private static RawResponse Unanswered(ApiError failure) => new(default, string.Empty, failure);
+
+    private static bool IsSuccessStatus(HttpStatusCode status) => (int)status is >= 200 and < 300;
 
     private static ApiResult<T> Read<T>(HttpStatusCode status, string body)
         where T : class
@@ -149,8 +225,7 @@ public sealed class ApiClient : IApiClient
             return ApiResult<T>.Failure(errors.Select(Sanitize).ToList());
         }
 
-        var isSuccessStatus = (int)status is >= 200 and < 300;
-        return isSuccessStatus && envelope?.Result is { } value
+        return IsSuccessStatus(status) && envelope?.Result is { } value
             ? ApiResult<T>.Success(value)
             : ApiResult<T>.Failure([FromStatus(status)]);
     }
@@ -205,4 +280,7 @@ public sealed class ApiClient : IApiClient
         _ => new(
             "client.response.invalid", "The server sent an unexpected response.", ErrorType.FAILURE),
     };
+
+    /// <summary>What came back from the server, or why nothing did.</summary>
+    private readonly record struct RawResponse(HttpStatusCode Status, string Body, ApiError? Failure);
 }

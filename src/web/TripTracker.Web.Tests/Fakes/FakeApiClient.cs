@@ -1,3 +1,4 @@
+using TripTracker.SharedKernel.TripTracker.Administration;
 using TripTracker.SharedKernel.TripTracker.Core;
 using TripTracker.SharedKernel.TripTracker.Identity;
 using TripTracker.SharedKernel.TripTracker.Markers;
@@ -151,5 +152,81 @@ internal sealed class FakeApiClient : IApiClient
     {
         SharedPartRequests.Add((tripId, shareToken));
         return Task.FromResult(MarkersResult);
+    }
+
+    /// <summary>
+    /// Answers to <see cref="GetAdminUsersAsync"/>, used up in order. A task that is not complete keeps the page
+    /// waiting.
+    /// </summary>
+    public Queue<Task<ApiResult<PagedList<UserDto>>>> AdminUserAnswers { get; } = new();
+
+    /// <summary>The queries passed to <see cref="GetAdminUsersAsync"/>, in call order.</summary>
+    public List<ListUsersQuery> AdminUserQueries { get; } = [];
+
+    /// <summary>Answers to <see cref="GetAdminTripsAsync"/>, used up in order.</summary>
+    public Queue<Task<ApiResult<PagedList<ModerationTripDto>>>> AdminTripAnswers { get; } = new();
+
+    /// <summary>The queries passed to <see cref="GetAdminTripsAsync"/>, in call order.</summary>
+    public List<ListModerationTripsQuery> AdminTripQueries { get; } = [];
+
+    /// <summary>Answers to <see cref="GetAdminStatisticsAsync"/>, used up in order.</summary>
+    public Queue<Task<ApiResult<SystemStatisticsDto>>> StatisticsAnswers { get; } = new();
+
+    /// <summary>How many times the statistics were asked for.</summary>
+    public int StatisticsCalls { get; private set; }
+
+    /// <summary>
+    /// Answers to the four admin actions, used up in order; a call succeeds when none is left. A task that is not
+    /// complete keeps the page waiting.
+    /// </summary>
+    public Queue<Task<ApiResult>> ActionAnswers { get; } = new();
+
+    /// <summary>Every admin action called, as the action name and the id it was called for, in call order.</summary>
+    public List<(string Action, Guid Id)> Actions { get; } = [];
+
+    public Task<ApiResult<PagedList<UserDto>>> GetAdminUsersAsync(ListUsersQuery query, CancellationToken ct = default)
+    {
+        AdminUserQueries.Add(query);
+        return AdminUserAnswers.Dequeue();
+    }
+
+    /// <summary>Prepares the next answer to <see cref="GetAdminUsersAsync"/>.</summary>
+    public void AnswerAdminUsers(ApiResult<PagedList<UserDto>> result) =>
+        AdminUserAnswers.Enqueue(Task.FromResult(result));
+
+    public Task<ApiResult> BlockUserAsync(Guid userId, CancellationToken ct = default) => Act("block", userId);
+
+    public Task<ApiResult> UnblockUserAsync(Guid userId, CancellationToken ct = default) => Act("unblock", userId);
+
+    public Task<ApiResult<PagedList<ModerationTripDto>>> GetAdminTripsAsync(
+        ListModerationTripsQuery query,
+        CancellationToken ct = default)
+    {
+        AdminTripQueries.Add(query);
+        return AdminTripAnswers.Dequeue();
+    }
+
+    /// <summary>Prepares the next answer to <see cref="GetAdminTripsAsync"/>.</summary>
+    public void AnswerAdminTrips(ApiResult<PagedList<ModerationTripDto>> result) =>
+        AdminTripAnswers.Enqueue(Task.FromResult(result));
+
+    public Task<ApiResult> HideTripAsync(Guid tripId, CancellationToken ct = default) => Act("hide", tripId);
+
+    public Task<ApiResult> RestoreTripAsync(Guid tripId, CancellationToken ct = default) => Act("restore", tripId);
+
+    public Task<ApiResult<SystemStatisticsDto>> GetAdminStatisticsAsync(CancellationToken ct = default)
+    {
+        StatisticsCalls++;
+        return StatisticsAnswers.Dequeue();
+    }
+
+    /// <summary>Prepares the next answer to <see cref="GetAdminStatisticsAsync"/>.</summary>
+    public void AnswerStatistics(ApiResult<SystemStatisticsDto> result) =>
+        StatisticsAnswers.Enqueue(Task.FromResult(result));
+
+    private Task<ApiResult> Act(string action, Guid id)
+    {
+        Actions.Add((action, id));
+        return ActionAnswers.Count > 0 ? ActionAnswers.Dequeue() : Task.FromResult(ApiResult.Success());
     }
 }

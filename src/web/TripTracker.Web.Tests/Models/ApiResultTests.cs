@@ -19,4 +19,30 @@ public class ApiResultTests
     {
         Assert.Throws<ArgumentException>(() => ApiResult<string>.Failure([]));
     }
+
+    [Fact]
+    public void ApiResultWithoutValue_Success_HasNoErrors()
+    {
+        var result = ApiResult.Success();
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Errors);
+    }
+
+    [Fact]
+    public void ApiResultWithoutValue_Failure_KeepsTheErrors()
+    {
+        var error = new ApiError("a.b", "message", ErrorType.CONFLICT);
+
+        var result = ApiResult.Failure([error]);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal([error], result.Errors);
+    }
+
+    [Fact]
+    public void ApiResultWithoutValue_FailureWithoutErrors_IsRejected()
+    {
+        Assert.Throws<ArgumentException>(() => ApiResult.Failure([]));
+    }
 }
