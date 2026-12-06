@@ -19,4 +19,10 @@ public static class ClientErrors
         "client.trip.not.loaded",
         "This trip could not be loaded. Check your connection and try again.",
         ErrorType.FAILURE);
+
+    /// <summary>Shown instead of whatever the API said when the photos of a trip cannot be listed.</summary>
+    public static ApiError PhotosNotLoaded { get; } = new(
+        "client.photos.not.loaded",
+        "The photos could not be loaded. Check your connection and try again.",
+        ErrorType.FAILURE);
 }

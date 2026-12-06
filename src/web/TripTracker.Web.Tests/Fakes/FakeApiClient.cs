@@ -128,6 +128,12 @@ internal sealed class FakeApiClient : IApiClient
     /// <summary>The trip ids the photos were asked for, in call order.</summary>
     public List<Guid> PhotoRequests { get; } = [];
 
+    /// <summary>The cancellation tokens passed to <see cref="GetPhotosAsync"/>, in call order.</summary>
+    public List<CancellationToken> PhotoTokens { get; } = [];
+
+    /// <summary>The cancellation tokens passed to <see cref="GetThumbnailAsync"/>, in call order.</summary>
+    public List<CancellationToken> ThumbnailTokens { get; } = [];
+
     /// <summary>
     /// Decides the answer to <see cref="GetThumbnailAsync"/> for a photo; by default every thumbnail arrives at once.
     /// A task that is not complete keeps the tile waiting.
@@ -141,12 +147,14 @@ internal sealed class FakeApiClient : IApiClient
     public Task<ApiResult<IReadOnlyList<PhotoDto>>> GetPhotosAsync(Guid tripId, CancellationToken ct = default)
     {
         PhotoRequests.Add(tripId);
+        PhotoTokens.Add(ct);
         return PhotosAnswer ?? Task.FromResult(PhotosResult);
     }
 
     public Task<ApiResult<PhotoThumbnail>> GetThumbnailAsync(Guid tripId, Guid photoId, CancellationToken ct = default)
     {
         ThumbnailRequests.Add((tripId, photoId));
+        ThumbnailTokens.Add(ct);
         return ThumbnailAnswer(photoId);
     }
 

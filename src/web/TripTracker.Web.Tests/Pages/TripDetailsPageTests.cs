@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Services;
 using TripTracker.SharedKernel.TripTracker.Markers;
+using TripTracker.SharedKernel.TripTracker.Photos;
 using TripTracker.SharedKernel.TripTracker.SharedKernel;
 using TripTracker.SharedKernel.TripTracker.Tracking;
 using TripTracker.SharedKernel.TripTracker.Trips;
@@ -433,6 +434,81 @@ public sealed class TripDetailsPageTests : IAsyncLifetime
 
         Assert.Equal(2, _maps.Maps.Count);
         Assert.Equal([1, 0], _maps.Maps.Select(m => m.Disposals));
+    }
+
+    [Fact]
+    public void TripDetails_Loaded_ShowsThePhotosOfTheTripUnderTheirOwnHeading()
+    {
+        var photo = TestPhotos.Photo("IMG_1.jpg");
+        _api.AnswerTrip(Success(Lviv));
+        _api.PhotosResult = ApiResult<IReadOnlyList<PhotoDto>>.Success([photo]);
+
+        var page = Render(Lviv.Id);
+
+        Assert.Contains(page.FindAll("h2"), heading => heading.TextContent.Trim() == "Photos");
+        Assert.Equal([Lviv.Id], _api.PhotoRequests);
+        Assert.Equal([(Lviv.Id, photo.Id)], _api.ThumbnailRequests);
+        Assert.Single(page.FindAll(".photo-grid button"));
+    }
+
+    [Fact]
+    public void TripDetails_NoPhotos_SaysSoNextToTheRestOfTheTrip()
+    {
+        _api.AnswerTrip(Success(Lviv));
+
+        var page = Render(Lviv.Id);
+
+        Assert.Contains("No photos yet", page.Markup, StringComparison.Ordinal);
+        Assert.Contains("No markers yet", page.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TripDetails_PhotosFail_OnlyThePhotosSayso()
+    {
+        _api.AnswerTrip(Success(Lviv));
+        _api.PhotosResult = ApiResult<IReadOnlyList<PhotoDto>>.Failure([Broken]);
+        _api.MarkersResult = Markers(TestTrips.Marker("Hostel", MarkerCategory.Lodging, null));
+        _api.RouteResult = Route(TestTrips.Point(49.84, 24.03), TestTrips.Point(49.85, 24.04));
+
+        var page = Render(Lviv.Id);
+
+        Assert.Equal("Lviv weekend", page.Find("h1").TextContent.Trim());
+        Assert.Single(MarkerRows(page));
+        Assert.Single(_maps.Maps);
+        Assert.Contains("The photos could not be loaded.", page.Markup, StringComparison.Ordinal);
+        AssertNoTechnicalText(page);
+    }
+
+    [Fact]
+    public async Task TripDetails_SlowPhotos_DoNotHoldBackTheRest()
+    {
+        var photos = new TaskCompletionSource<ApiResult<IReadOnlyList<PhotoDto>>>();
+        _api.AnswerTrip(Success(Lviv));
+        _api.PhotosAnswer = photos.Task;
+        _api.MarkersResult = Markers(TestTrips.Marker("Hostel", MarkerCategory.Lodging, null));
+
+        var page = Render(Lviv.Id);
+
+        Assert.Single(MarkerRows(page));
+        Assert.Single(page.FindAll("[aria-label='Loading the photos']"));
+
+        await Answer(page, photos, ApiResult<IReadOnlyList<PhotoDto>>.Success([TestPhotos.Photo()]));
+
+        Assert.Single(page.FindAll(".photo-grid button"));
+        Assert.Empty(page.FindAll("[aria-label='Loading the photos']"));
+    }
+
+    [Fact]
+    public void TripDetails_AnotherTrip_ShowsThePhotosOfThatTrip()
+    {
+        var odesa = Lviv with { Id = Guid.NewGuid(), Title = "Odesa" };
+        _api.AnswerTrip(Success(Lviv));
+        _api.AnswerTrip(Success(odesa));
+        var page = Render(Lviv.Id);
+
+        page.Render(parameters => parameters.Add(p => p.Id, odesa.Id));
+
+        Assert.Equal([Lviv.Id, odesa.Id], _api.PhotoRequests);
     }
 
     private static readonly DateTimeOffset Morning = new(2026, 7, 1, 9, 0, 0, TimeSpan.Zero);

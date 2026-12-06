@@ -108,6 +108,12 @@ else
     </MudTable>
 }
 
+@if (ShowPhotos)
+{
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mt-6" GutterBottom="true">Photos</MudText>
+    <PhotoGallery TripId="TripId" />
+}
+
 @code {
     private readonly CancellationTokenSource _cancellation = new();
 
@@ -145,6 +151,10 @@ else
     /// </summary>
     [Parameter]
     public string? ShareToken { get; set; }
+
+    /// <summary>Whether to show the photos of the trip. Off by default: only the page of the signed-in user shows them.</summary>
+    [Parameter]
+    public bool ShowPhotos { get; set; }
 
     private TrackSummaryDto? Statistics => _summary is { IsSuccess: true } ? _summary.Value : null;
 
