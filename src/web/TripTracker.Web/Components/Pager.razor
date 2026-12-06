@@ -1,0 +1,33 @@
+<nav aria-label="Pages" class="admin-pager">
+    <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="@(Disabled || Page <= 1)" OnClick="@(() => OnPageChanged.InvokeAsync(Page - 1))">Previous</MudButton>
+    <MudText Typo="Typo.body2" aria-live="polite">Page @Page of @PageCount · @TotalCount @Noun</MudText>
+    <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="@(Disabled || Page >= PageCount)" OnClick="@(() => OnPageChanged.InvokeAsync(Page + 1))">Next</MudButton>
+</nav>
+
+@code {
+    private long PageCount => Math.Max(1, (TotalCount + PageSize - 1) / PageSize);
+
+    /// <summary>The page that is shown, counted from 1.</summary>
+    [Parameter, EditorRequired]
+    public int Page { get; set; }
+
+    /// <summary>Items on a full page.</summary>
+    [Parameter, EditorRequired]
+    public int PageSize { get; set; }
+
+    /// <summary>Items on all pages together.</summary>
+    [Parameter, EditorRequired]
+    public long TotalCount { get; set; }
+
+    /// <summary>What the items are called, in the plural, for example <c>users</c>.</summary>
+    [Parameter, EditorRequired]
+    public string Noun { get; set; } = "";
+
+    /// <summary>Disables both buttons, for example while something is loading or changing.</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>Called with the number of the page the user asked for.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<int> OnPageChanged { get; set; }
+}

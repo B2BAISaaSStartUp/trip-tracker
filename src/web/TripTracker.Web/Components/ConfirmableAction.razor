@@ -1,0 +1,64 @@
+@* A button that asks "Confirm / Cancel" in place before it does anything. It needs no JavaScript. *@
+@if (Confirming)
+{
+    <span class="admin-confirm" role="group" aria-label="@($"{Label} {Subject}: confirm")">
+        <span>@Question</span>
+        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="@Color" Disabled="Busy" OnClick="@(() => OnConfirm.InvokeAsync())">Confirm</MudButton>
+        <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="Busy" OnClick="@(() => OnCancel.InvokeAsync())">Cancel</MudButton>
+    </span>
+}
+else
+{
+    <MudButton Size="Size.Small"
+               Variant="Variant.Outlined"
+               Color="@Color"
+               Disabled="@(Busy || UnavailableReason is not null)"
+               OnClick="@(() => OnAsk.InvokeAsync())"
+               title="@UnavailableReason"
+               aria-label="@AccessibleName">@Label</MudButton>
+}
+
+@code {
+    private string AccessibleName =>
+        UnavailableReason is null ? $"{Label} {Subject}" : $"{Label} {Subject} (not available: {UnavailableReason})";
+
+    /// <summary>The name of the action, for example <c>Block</c>.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>What the action is about, for example an e-mail address. It makes the button name unique.</summary>
+    [Parameter, EditorRequired]
+    public string Subject { get; set; } = "";
+
+    /// <summary>The question asked before the action, for example <c>Block this account?</c>.</summary>
+    [Parameter, EditorRequired]
+    public string Question { get; set; } = "";
+
+    /// <summary>Whether the question is shown instead of the button.</summary>
+    [Parameter]
+    public bool Confirming { get; set; }
+
+    /// <summary>Disables the buttons while something else is in progress.</summary>
+    [Parameter]
+    public bool Busy { get; set; }
+
+    /// <summary>When set, the action is not offered and this is why. It is shown as the button's title.</summary>
+    [Parameter]
+    public string? UnavailableReason { get; set; }
+
+    /// <summary>The colour of the button.</summary>
+    [Parameter]
+    public Color Color { get; set; } = Color.Default;
+
+    /// <summary>Called when the action button is pressed.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnAsk { get; set; }
+
+    /// <summary>Called when the user confirms.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnConfirm { get; set; }
+
+    /// <summary>Called when the user cancels.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnCancel { get; set; }
+}

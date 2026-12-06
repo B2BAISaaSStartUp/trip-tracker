@@ -64,6 +64,39 @@ h1:focus {
   overflow-wrap: anywhere;
 }
 
+/* The sections of the administrator's area stand side by side and wrap on a narrow screen. */
+.admin-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-bottom: 16px;
+}
+
+.admin-section-current {
+  font-weight: 600;
+}
+
+/* E-mail addresses and names have no spaces to break at, so they must wrap anywhere instead of widening the page. */
+.admin-text {
+  overflow-wrap: anywhere;
+}
+
+/* The question and its two buttons wrap one under another when the cell is narrow. */
+.admin-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.admin-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 16px;
+}
+
 .app-loading {
   padding: 24px;
   font-family: Helvetica, Arial, sans-serif;

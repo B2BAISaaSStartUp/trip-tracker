@@ -1,0 +1,220 @@
+@page "/admin/users"
+@using TripTracker.SharedKernel.TripTracker.Core
+@using TripTracker.SharedKernel.TripTracker.Framework
+@using TripTracker.SharedKernel.TripTracker.Identity
+@* The role check here only decides what the browser shows. The API admits administrators only, on every call. *@
+@attribute [Authorize(Roles = RoleNames.ADMIN)]
+@implements IDisposable
+@inject IApiClient Api
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Users - Administration - TripTracker</PageTitle>
+
+<MudText Typo="Typo.h4" HtmlTag="h1" GutterBottom="true">Users</MudText>
+<AdminSections Current="users" />
+
+@if (_loading)
+{
+    <MudProgressCircular Indeterminate="true" aria-label="Loading the users" />
+}
+else if (_loadError is not null)
+{
+    <ErrorAlert Errors="@([_loadError])" />
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => LoadAsync(_pageNumber, true))">Try again</MudButton>
+}
+else if (_users is { Items.Count: 0 })
+{
+    <MudText Typo="Typo.h6" HtmlTag="h2">No users</MudText>
+    <MudText>There are no accounts to show.</MudText>
+}
+else if (_users is not null)
+{
+    <MudTable Items="_users.Items" Hover="true" Breakpoint="Breakpoint.Sm" Class="trips-table">
+        <HeaderContent>
+            <MudTh>E-mail</MudTh>
+            <MudTh>Name</MudTh>
+            <MudTh>Role</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh>Created</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="E-mail"><span class="admin-text">@context.Email</span></MudTd>
+            <MudTd DataLabel="Name">
+                <span class="admin-text">@context.DisplayName</span>@if (context.Id == _currentUserId)
+                {
+                    <span> (you)</span>
+                }
+            </MudTd>
+            <MudTd DataLabel="Role">@context.Role</MudTd>
+            <MudTd DataLabel="Status">@(context.IsBlocked ? "Blocked" : "Active")</MudTd>
+            <MudTd DataLabel="Created">@DisplayText.Date(context.CreatedAt)</MudTd>
+            <MudTd DataLabel="Actions">
+                @{
+                    var user = context;
+                }
+                <ConfirmableAction Label="@(user.IsBlocked ? "Unblock" : "Block")"
+                                   Subject="@user.Email"
+                                   Question="@(user.IsBlocked ? "Unblock this account?" : "Block this account?")"
+                                   Color="@(user.IsBlocked ? Color.Primary : Color.Error)"
+                                   Confirming="@(_confirmingId == user.Id)"
+                                   Busy="Busy"
+                                   UnavailableReason="@UnavailableReason(user)"
+                                   OnAsk="@(() => Ask(user.Id))"
+                                   OnConfirm="@(() => ChangeAsync(user))"
+                                   OnCancel="Cancel" />
+                @if (_rowMessages.TryGetValue(user.Id, out var message))
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Error" role="alert" Class="mt-1">@message</MudText>
+                }
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+
+    <Pager Page="_users.Page" PageSize="_users.PageSize" TotalCount="_users.TotalCount" Noun="users"
+           Disabled="Busy" OnPageChanged="@(page => LoadAsync(page, false))" />
+}
+
+@code {
+    private readonly CancellationTokenSource _disposed = new();
+    private readonly Dictionary<Guid, string> _rowMessages = [];
+
+    private bool _loading = true;
+    private bool _refreshing;
+    private Guid? _busyId;
+    private Guid? _confirmingId;
+    private Guid? _currentUserId;
+    private int _pageNumber = 1;
+    private ApiError? _loadError;
+    private PagedList<UserDto>? _users;
+
+    private bool Busy => _loading || _refreshing || _busyId is not null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _currentUserId = await ReadCurrentUserIdAsync();
+        await LoadAsync(1, true);
+    }
+
+    public void Dispose()
+    {
+        _disposed.Cancel();
+        _disposed.Dispose();
+    }
+
+    // The API puts the account id into the "sub" claim of the access token, and the client keeps claim names as
+    // they are, so the claim is not renamed to the WS-* name.
+    private async Task<Guid?> ReadCurrentUserIdAsync()
+    {
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        return Guid.TryParse(user.FindFirst("sub")?.Value, out var id) ? id : null;
+    }
+
+    // Offered buttons only save a request the API would refuse. The API still decides, and its refusal is shown.
+    private string? UnavailableReason(UserDto user)
+    {
+        if (user.IsBlocked)
+        {
+            return null;
+        }
+
+        if (user.Id == _currentUserId)
+        {
+            return "You cannot block your own account.";
+        }
+
+        return user.Role == RoleNames.ADMIN ? "Administrator accounts cannot be blocked." : null;
+    }
+
+    private void Ask(Guid id)
+    {
+        _confirmingId = id;
+        _rowMessages.Remove(id);
+    }
+
+    private void Cancel() => _confirmingId = null;
+
+    // A 401 needs no handling here: BearerTokenHandler ends the session, which redirects to the login page.
+    private async Task LoadAsync(int page, bool showSpinner)
+    {
+        _confirmingId = null;
+        _rowMessages.Clear();
+        _loading = showSpinner;
+        _refreshing = !showSpinner;
+        _loadError = null;
+
+        try
+        {
+            var result = await Api.GetAdminUsersAsync(new ListUsersQuery { Page = page }, _disposed.Token);
+            if (_disposed.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (!result.IsSuccess)
+            {
+                _users = null;
+                _loadError = AdminMessages.Load(result.Errors);
+            }
+            else if (result.Value.Items.Count == 0 && result.Value.TotalCount > 0 && page > 1)
+            {
+                // The last users of the page are gone, for example after another administrator's changes.
+                var lastPage = (int)Math.Max(1, (result.Value.TotalCount + result.Value.PageSize - 1) / result.Value.PageSize);
+                await LoadAsync(Math.Min(lastPage, page - 1), false);
+                return;
+            }
+            else
+            {
+                _users = result.Value;
+                _pageNumber = result.Value.Page;
+            }
+        }
+        catch (OperationCanceledException) when (_disposed.IsCancellationRequested)
+        {
+            return;
+        }
+
+        _loading = false;
+        _refreshing = false;
+    }
+
+    private async Task ChangeAsync(UserDto user)
+    {
+        if (Busy)
+        {
+            return;
+        }
+
+        _busyId = user.Id;
+        _confirmingId = null;
+        _rowMessages.Remove(user.Id);
+
+        try
+        {
+            var result = user.IsBlocked
+                ? await Api.UnblockUserAsync(user.Id, _disposed.Token)
+                : await Api.BlockUserAsync(user.Id, _disposed.Token);
+            if (_disposed.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (result.IsSuccess)
+            {
+                await LoadAsync(_pageNumber, false);
+            }
+            else
+            {
+                _rowMessages[user.Id] = AdminMessages.Action(result.Errors);
+            }
+        }
+        catch (OperationCanceledException) when (_disposed.IsCancellationRequested)
+        {
+            return;
+        }
+        finally
+        {
+            _busyId = null;
+        }
+    }
+}

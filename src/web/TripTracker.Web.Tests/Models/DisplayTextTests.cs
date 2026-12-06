@@ -24,4 +24,13 @@ public class DisplayTextTests
     {
         Assert.Equal(expected, DisplayText.Distance(kilometers));
     }
+
+    [Fact]
+    public void Date_Moment_IsTheUtcDayWhateverTheOffset()
+    {
+        // 23:30 at UTC-5 is already the next day in UTC.
+        var moment = new DateTimeOffset(2026, 11, 1, 23, 30, 0, TimeSpan.FromHours(-5));
+
+        Assert.Equal("2 Nov 2026", DisplayText.Date(moment));
+    }
 }
