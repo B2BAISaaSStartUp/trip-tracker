@@ -6,6 +6,7 @@ import 'core/auth/app_session.dart';
 import 'core/auth/auth_api.dart';
 import 'core/config/app_config.dart';
 import 'core/location/location_service.dart';
+import 'core/photos/photo_picker.dart';
 import 'core/tracking/track_point_buffer.dart';
 import 'features/auth/account_sheet.dart';
 import 'features/auth/auth_flow.dart';
@@ -25,6 +26,7 @@ class TripTrackerApp extends StatefulWidget {
     required this.auth,
     required this.buffer,
     required this.location,
+    this.photoPicker,
     this.webBaseUrl = AppConfig.defaultWebBaseUrl,
   });
 
@@ -41,6 +43,9 @@ class TripTrackerApp extends StatefulWidget {
 
   final TrackPointBuffer buffer;
   final LocationService location;
+
+  /// Chooses photos on the phone; the `image_picker` plugin when null, so tests can pass a fake.
+  final PhotoPicker? photoPicker;
 
   /// Address of the web client, for the trip links the app copies.
   final String webBaseUrl;
@@ -110,6 +115,7 @@ class _TripTrackerAppState extends State<TripTrackerApp> {
       api: demo ? widget.demoApi : widget.liveApi,
       buffer: widget.buffer,
       location: widget.location,
+      photoPicker: widget.photoPicker,
       webBaseUrl: widget.webBaseUrl,
       isDemo: demo,
       onAccount: () => showAccountSheet(context, session: session, auth: widget.auth),

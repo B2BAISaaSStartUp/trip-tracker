@@ -11,13 +11,14 @@ import '../../core/api/route_summary.dart';
 import '../../core/api/trip.dart';
 import '../../core/api/trip_marker.dart';
 import '../../core/config/app_config.dart';
+import '../../core/photos/photo_picker.dart';
 import '../../core/tracking/track_point_buffer.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/glass.dart';
 import '../../theme/night_backdrop.dart';
-import '../common/coming_soon_tile.dart';
 import '../common/marker_style.dart';
 import '../common/trip_map_layers.dart';
+import '../photos/trip_gallery.dart';
 import 'trip_form_sheet.dart';
 
 /// Asks "Delete this trip?" and returns true only when the user confirms.
@@ -58,7 +59,11 @@ class TripDetailsScreen extends StatefulWidget {
     this.onTripChanged,
     this.onTripDeleted,
     this.isRecording,
+    this.photoPicker,
   });
+
+  /// Adds photos to the trip itself, without a marker. The gallery is only shown without it.
+  final PhotoPicker? photoPicker;
 
   final Trip trip;
   final ApiClient api;
@@ -396,13 +401,9 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                     },
                   ),
                   const SizedBox(height: 24),
-                  Text('Next up', style: text.titleLarge),
+                  Text('Photos', style: text.titleLarge),
                   const SizedBox(height: 8),
-                  const ComingSoonTile(
-                    icon: Icons.photo_library_outlined,
-                    title: 'Photos',
-                    subtitle: 'Add photos and pin them to markers',
-                  ),
+                  TripGallery(api: widget.api, tripId: widget.trip.id, picker: widget.photoPicker),
                   const SizedBox(height: 32),
                   SizedBox(
                     height: 56,

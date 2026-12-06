@@ -9,12 +9,16 @@ import '../common/marker_style.dart';
 enum MarkerAction { edit, delete }
 
 /// Shows a marker and returns what the user wants to do with it, or null when the sheet was just closed.
-Future<MarkerAction?> showMarkerDetails(BuildContext context, TripMarker marker) {
+/// [photos] is shown under the description, for example the marker's photos with buttons to add more.
+Future<MarkerAction?> showMarkerDetails(BuildContext context, TripMarker marker, {Widget? photos}) {
   return showModalBottomSheet<MarkerAction>(
     context: context,
     backgroundColor: Colors.transparent,
+    // Taller than half the screen when there are photos.
+    isScrollControlled: photos != null,
     builder: (sheetContext) => MarkerDetailsSheet(
       marker: marker,
+      photos: photos,
       onAction: (action) => Navigator.of(sheetContext).pop(action),
     ),
   );
@@ -45,10 +49,13 @@ Future<bool> confirmMarkerDeletion(BuildContext context, TripMarker marker) asyn
 
 /// A marker with its category, visit date and description, and the buttons to change or delete it.
 class MarkerDetailsSheet extends StatelessWidget {
-  const MarkerDetailsSheet({super.key, required this.marker, required this.onAction});
+  const MarkerDetailsSheet({super.key, required this.marker, required this.onAction, this.photos});
 
   final TripMarker marker;
   final ValueChanged<MarkerAction> onAction;
+
+  /// Shown under the description; nothing when null.
+  final Widget? photos;
 
   @override
   Widget build(BuildContext context) {
@@ -60,42 +67,48 @@ class MarkerDetailsSheet extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: GlassPanel(
           padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  MarkerBadge(category: marker.category, size: 44),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(marker.title, style: text.titleMedium),
-                        Text(
-                          visitDate == null
-                              ? marker.category.label
-                              : '${marker.category.label} · ${MarkerDraft.formatDate(visitDate)}',
-                          style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
-                        ),
-                      ],
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    MarkerBadge(category: marker.category, size: 44),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(marker.title, style: text.titleMedium),
+                          Text(
+                            visitDate == null
+                                ? marker.category.label
+                                : '${marker.category.label} · ${MarkerDraft.formatDate(visitDate)}',
+                            style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
+                ),
+                if (marker.description != null) ...[
+                  const SizedBox(height: 12),
+                  Text(marker.description!, style: text.bodyMedium),
                 ],
-              ),
-              if (marker.description != null) ...[
-                const SizedBox(height: 12),
-                Text(marker.description!, style: text.bodyMedium),
+                if (photos != null) ...[
+                  const SizedBox(height: 16),
+                  photos!,
+                ],
+                const SizedBox(height: 20),
+                FilledButton(onPressed: () => onAction(MarkerAction.edit), child: const Text('Edit')),
+                TextButton(
+                  onPressed: () => onAction(MarkerAction.delete),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.pinkDeep),
+                  child: const Text('Delete'),
+                ),
               ],
-              const SizedBox(height: 20),
-              FilledButton(onPressed: () => onAction(MarkerAction.edit), child: const Text('Edit')),
-              TextButton(
-                onPressed: () => onAction(MarkerAction.delete),
-                style: TextButton.styleFrom(foregroundColor: AppColors.pinkDeep),
-                child: const Text('Delete'),
-              ),
-            ],
+            ),
           ),
         ),
       ),

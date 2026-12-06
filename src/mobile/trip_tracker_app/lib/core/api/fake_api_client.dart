@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:uuid/uuid.dart';
 
 import '../location/geo_distance.dart';
+import '../photos/photo_limits.dart';
+import '../photos/picked_photo.dart';
 import '../tracking/track_point.dart';
 import 'api_client.dart';
 import 'api_exception.dart';
@@ -8,6 +12,7 @@ import 'route_point.dart';
 import 'route_summary.dart';
 import 'trip.dart';
 import 'trip_marker.dart';
+import 'trip_photo.dart';
 import 'upload_result.dart';
 
 /// [ApiClient] with built-in demo trips, routes and markers. Used until the app can sign in to a real
@@ -38,6 +43,13 @@ class FakeApiClient implements ApiClient {
 
   /// Trips whose recording was finished, in call order.
   final List<String> finished = [];
+
+  /// Uploaded photos per trip, and their bytes by photo id. The demo starts without photos.
+  final Map<String, List<TripPhoto>> photos = {};
+  final Map<String, Uint8List> photoBytes = {};
+
+  /// How many photos were uploaded; tests check that a refused photo never reached the "server".
+  int photoUploads = 0;
 
   static const carpathiansId = '3f2b8f0e-1c1a-4f4e-9d2a-7c1e5b6a0a01';
   static const lvivId = '3f2b8f0e-1c1a-4f4e-9d2a-7c1e5b6a0a02';
@@ -201,9 +213,12 @@ class FakeApiClient implements ApiClient {
   Future<void> deleteTrip(String tripId) async {
     await Future<void>.delayed(delay);
     trips.removeAt(_indexOfTrip(tripId));
-    // Like the server, deleting a trip removes its route and markers.
+    // Like the server, deleting a trip removes its route, markers and photos.
     routes.remove(tripId);
     markers.remove(tripId);
+    for (final photo in photos.remove(tripId) ?? const <TripPhoto>[]) {
+      photoBytes.remove(photo.id);
+    }
   }
 
   @override
@@ -329,7 +344,82 @@ class FakeApiClient implements ApiClient {
     }
 
     markers[tripId]!.removeAt(removed);
+    // Like the server, the photos of a deleted marker stay in the trip gallery.
+    photos[tripId] = [
+      for (final photo in photos[tripId] ?? const <TripPhoto>[])
+        photo.markerId == markerId ? _withMarker(photo, null) : photo,
+    ];
   }
+
+  @override
+  Future<List<TripPhoto>> getPhotos(String tripId, {String? markerId}) async {
+    await Future<void>.delayed(delay);
+    final all = photos[tripId] ?? const <TripPhoto>[];
+    return List.unmodifiable(markerId == null ? all : all.where((p) => p.markerId == markerId));
+  }
+
+  @override
+  Future<TripPhoto> uploadPhoto(String tripId, PickedPhoto photo, {String? markerId}) async {
+    await Future<void>.delayed(delay);
+    photoUploads++;
+    // The server's checks, with its error codes.
+    if (PhotoLimits.problemWith(photo.name, photo.sizeBytes) case final problem?) {
+      final tooLarge = photo.sizeBytes > PhotoLimits.maxFileBytes;
+      throw ApiException(problem, statusCode: 400, code: tooLarge ? 'photo.file.too.large' : 'photo.format.unsupported');
+    }
+    final list = photos.putIfAbsent(tripId, () => []);
+    if (markerId != null) {
+      if (!(markers[tripId]?.any((m) => m.id == markerId) ?? false)) {
+        throw const ApiException('The marker does not belong to this trip', statusCode: 400, code: 'photo.marker.invalid');
+      }
+      if (list.where((p) => p.markerId == markerId).length >= PhotoLimits.maxPerMarker) {
+        throw const ApiException('The marker already has 20 photos', statusCode: 400, code: 'photo.marker.limit');
+      }
+    }
+
+    final stored = TripPhoto(
+      id: _uuid.v4(),
+      tripId: tripId,
+      markerId: markerId,
+      fileName: photo.name,
+      sizeBytes: photo.sizeBytes,
+      uploadedAt: DateTime.now().toUtc(),
+    );
+    list.add(stored);
+    photoBytes[stored.id] = await photo.readBytes();
+    return stored;
+  }
+
+  @override
+  Future<Uint8List> getPhotoBytes(String tripId, String photoId, {bool thumbnail = false}) async {
+    await Future<void>.delayed(delay);
+    return photoBytes[photoId] ??
+        (throw const ApiException('The photo was not found', statusCode: 404, code: 'photo.not.found'));
+  }
+
+  @override
+  Future<void> deletePhoto(String tripId, String photoId) async {
+    await Future<void>.delayed(delay);
+    final list = photos[tripId];
+    final index = list?.indexWhere((p) => p.id == photoId) ?? -1;
+    if (list == null || index < 0) {
+      throw const ApiException('The photo was not found', statusCode: 404, code: 'photo.not.found');
+    }
+    list.removeAt(index);
+    photoBytes.remove(photoId);
+  }
+
+  static TripPhoto _withMarker(TripPhoto photo, String? markerId) => TripPhoto(
+        id: photo.id,
+        tripId: photo.tripId,
+        markerId: markerId,
+        fileName: photo.fileName,
+        sizeBytes: photo.sizeBytes,
+        width: photo.width,
+        height: photo.height,
+        hasThumbnail: photo.hasThumbnail,
+        uploadedAt: photo.uploadedAt,
+      );
 
   static TripMarker _fromDraft(String id, MarkerDraft draft) => TripMarker(
         id: id,

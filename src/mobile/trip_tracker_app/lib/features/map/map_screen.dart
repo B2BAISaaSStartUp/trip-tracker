@@ -9,12 +9,16 @@ import '../../core/api/route_summary.dart';
 import '../../core/api/trip.dart';
 import '../../core/api/trip_marker.dart';
 import '../../core/location/location_service.dart';
+import '../../core/photos/photo_picker.dart';
+import '../../core/photos/photo_selection.dart';
+import '../../core/photos/picked_photo.dart';
 import '../../core/tracking/track_point_buffer.dart';
 import '../../core/tracking/track_recorder.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_layout.dart';
 import '../../theme/glass.dart';
 import '../common/trip_map_layers.dart';
+import '../photos/marker_photos_section.dart';
 import 'marker_details_sheet.dart';
 import 'marker_form_sheet.dart';
 
@@ -29,9 +33,13 @@ class MapScreen extends StatefulWidget {
     required this.location,
     required this.buffer,
     required this.recorder,
+    required this.photoPicker,
     required this.activeTrip,
     required this.onChooseTrip,
   });
+
+  /// Chooses photos for a marker from the gallery or the camera.
+  final PhotoPicker photoPicker;
 
   final ApiClient api;
   final LocationService location;
@@ -241,15 +249,35 @@ class _MapScreenState extends State<MapScreen> {
       return;
     }
 
-    await showMarkerForm(
+    TripMarker? created;
+    final photos = await showMarkerForm(
       context,
       latitude: point.latitude,
       longitude: point.longitude,
+      photoPicker: widget.photoPicker,
       onSave: (draft) async {
-        final created = await widget.api.createMarker(trip.id, draft);
-        _changeMarkers(trip.id, (markers) => [...markers, created]);
+        created = await widget.api.createMarker(trip.id, draft);
+        _changeMarkers(trip.id, (markers) => [...markers, created!]);
       },
     );
+
+    final marker = created;
+    if (marker != null && photos.isNotEmpty) {
+      await _uploadNewMarkerPhotos(trip.id, marker, photos);
+    }
+  }
+
+  /// Uploads the photos chosen in the form of a new marker. Those that fail can be added again in its details.
+  Future<void> _uploadNewMarkerPhotos(String tripId, TripMarker marker, List<PickedPhoto> photos) async {
+    _toast('Uploading ${photos.length} ${photos.length == 1 ? 'photo' : 'photos'}…');
+    final selection = PhotoSelection(api: widget.api, tripId: tripId, markerId: marker.id)
+      ..add(photos, attached: 0);
+    final stored = await selection.upload();
+    final failed = selection.pending.length;
+    selection.dispose();
+    _toast(failed == 0
+        ? 'Marker saved with ${stored.length} ${stored.length == 1 ? 'photo' : 'photos'}'
+        : '$failed of ${photos.length} photos were not uploaded. Open the marker to add them again.');
   }
 
   /// A tap on a marker shows it; from there it can be changed or deleted.
@@ -259,7 +287,16 @@ class _MapScreenState extends State<MapScreen> {
       return;
     }
 
-    final action = await showMarkerDetails(context, marker);
+    final action = await showMarkerDetails(
+      context,
+      marker,
+      photos: MarkerPhotosSection(
+        api: widget.api,
+        picker: widget.photoPicker,
+        tripId: trip.id,
+        markerId: marker.id,
+      ),
+    );
     if (!mounted || action == null) {
       return;
     }

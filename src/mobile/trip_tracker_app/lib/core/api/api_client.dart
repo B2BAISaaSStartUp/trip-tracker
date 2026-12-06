@@ -1,8 +1,12 @@
+import 'dart:typed_data';
+
+import '../photos/picked_photo.dart';
 import '../tracking/track_point.dart';
 import 'route_point.dart';
 import 'route_summary.dart';
 import 'trip.dart';
 import 'trip_marker.dart';
+import 'trip_photo.dart';
 import 'upload_result.dart';
 
 /// Everything the app asks the Trip Tracker API. Screens depend on this interface only,
@@ -48,4 +52,16 @@ abstract interface class ApiClient {
 
   /// Tells the server a recording has ended, so it simplifies the route. Safe to repeat.
   Future<void> finishRecording(String tripId);
+
+  /// Photos of a trip, or of one of its markers when [markerId] is given (Photos module).
+  Future<List<TripPhoto>> getPhotos(String tripId, {String? markerId});
+
+  /// Uploads a photo to a trip, pinned to [markerId] when given, and returns it as the server stored it.
+  Future<TripPhoto> uploadPhoto(String tripId, PickedPhoto photo, {String? markerId});
+
+  /// The image of a photo: its small copy with [thumbnail], else the original.
+  Future<Uint8List> getPhotoBytes(String tripId, String photoId, {bool thumbnail = false});
+
+  /// Removes a photo from the trip and its marker.
+  Future<void> deletePhoto(String tripId, String photoId);
 }

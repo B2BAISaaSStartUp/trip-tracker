@@ -41,6 +41,8 @@ dependencies:
   geolocator: ^14.1.2
   # Asks to show notifications (Android 13+), so the recording notification of the foreground service is visible.
   permission_handler: ^12.0.1
+  # Chooses photos in the gallery (the system photo picker on Android 13+) or takes one with the camera.
+  image_picker: ^1.1.2
   sqflite: ^2.4.6
   flutter_secure_storage: ^11.2.0
   uuid: ^4.6.0
