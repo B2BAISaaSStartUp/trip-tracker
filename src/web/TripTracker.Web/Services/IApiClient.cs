@@ -1,3 +1,4 @@
+using TripTracker.SharedKernel.TripTracker.Administration;
 using TripTracker.SharedKernel.TripTracker.Core;
 using TripTracker.SharedKernel.TripTracker.Identity;
 using TripTracker.SharedKernel.TripTracker.Markers;
@@ -69,4 +70,33 @@ public interface IApiClient
         Guid tripId,
         string shareToken,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Lists accounts, newest first (<c>GET api/admin/users</c>). Administrators only; the API checks the role.
+    /// The API accepts 1 to <see cref="ListUsersQuery.MaxPageSize"/> items per page.
+    /// </summary>
+    Task<ApiResult<PagedList<UserDto>>> GetAdminUsersAsync(ListUsersQuery query, CancellationToken ct = default);
+
+    /// <summary>Blocks an account (<c>PUT api/admin/users/{id}/block</c>). Administrators only.</summary>
+    Task<ApiResult> BlockUserAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>Unblocks an account (<c>DELETE api/admin/users/{id}/block</c>). Administrators only.</summary>
+    Task<ApiResult> UnblockUserAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Lists public and hidden trips, newest first (<c>GET api/admin/trips</c>). Administrators only. The API
+    /// accepts 1 to <see cref="ListModerationTripsQuery.MaxPageSize"/> items per page.
+    /// </summary>
+    Task<ApiResult<PagedList<ModerationTripDto>>> GetAdminTripsAsync(
+        ListModerationTripsQuery query,
+        CancellationToken ct = default);
+
+    /// <summary>Hides a public trip (<c>PUT api/admin/trips/{id}/hidden</c>). Administrators only.</summary>
+    Task<ApiResult> HideTripAsync(Guid tripId, CancellationToken ct = default);
+
+    /// <summary>Makes a hidden trip visible again (<c>DELETE api/admin/trips/{id}/hidden</c>). Administrators only.</summary>
+    Task<ApiResult> RestoreTripAsync(Guid tripId, CancellationToken ct = default);
+
+    /// <summary>Gets the system totals (<c>GET api/admin/statistics</c>). Administrators only.</summary>
+    Task<ApiResult<SystemStatisticsDto>> GetAdminStatisticsAsync(CancellationToken ct = default);
 }
