@@ -26,11 +26,11 @@
 | Область | Потрібні | Виконано | Частково | Не розпочато | Не потрібні (—) |
 | --- | --- | --- | --- | --- | --- |
 | Сервер | 21 | 16 | 2 | 3 | 1 |
-| Веб-клієнт | 12 | 3 | 4 | 5 | 10 |
+| Веб-клієнт | 12 | 4 | 4 | 4 | 10 |
 | Мобільний застосунок | 21 | 5 | 3 | 13 | 1 |
-| **Загалом** | 22 | 5 | 14 | 3 | 0 |
+| **Загалом** | 22 | 6 | 13 | 3 | 0 |
 
-Серверна частина випереджає клієнти: сервер виконує свою частину 16 із 21 потрібних йому FR, веб-клієнт — 3 із 12, мобільний застосунок — 5 із 21. Повністю, тобто в усіх потрібних клієнтах, виконано 5 FR із 22, хоча для багатьох інших серверна частина вже є.
+Серверна частина випереджає клієнти: сервер виконує свою частину 16 із 21 потрібних йому FR, веб-клієнт — 4 із 12, мобільний застосунок — 5 із 21. Повністю, тобто в усіх потрібних клієнтах, виконано 6 FR із 22, хоча для багатьох інших серверна частина вже є.
 
 Ці показники рахують вимоги, а не обсяг роботи: FR різні за складністю. «Виконано» для сервера означає, що його частину реалізовано в коді; це не підтверджує роботу з реальною базою даних і не виключає обмежень, наведених у примітках нижче та в розділі «[Чого тести не покривають](#чого-тести-не-покривають)».
 
@@ -58,7 +58,7 @@
 | FR-18 | Галерея подорожі | виконано | не розпочато | не розпочато | частково | Координати фото бачить лише автор; інші мають прив'язку до позначки |
 | FR-19 | Рівні доступу | виконано | — | виконано | виконано | У застосунку зміна рівня й «Copy link» для By link; скопійоване посилання веде на сторінку гостя у вебі (`/shared/{token}`), збіг перевірено лише за кодом. Зі справжнім сервером і на пристрої не перевірено |
 | FR-20 | Перегляд за посиланням | виконано | частково | не розпочато | частково | Веб: сторінка гостя `/shared/{token}` без входу показує дані подорожі, довжину й тривалість, маршрут і позначки на карті та список позначок; фото не показує. Доступ без входу в браузері та сторінку із запущеним сервером не перевірено. Сервер: фото HEIC гість не отримує — оригінал лише для автора, мініатюри немає |
-| FR-21 | Адмін-панель | виконано | не розпочато | — | частково | Скарг немає; доступно лише через API |
+| FR-21 | Адмін-панель | виконано | виконано | — | виконано | Скарг немає. Веб: розділ `/admin` лише для ролі Admin — статистика, користувачі з блокуванням і розблокуванням, публічні й приховані подорожі з приховуванням і відновленням; власник подорожі показаний лише скороченим ідентифікатором. Перевірка ролі у вебі — лише зручність: роль і обліковий запис перевіряє сервер. Із запущеним сервером, справжнім адміністратором і в браузері (ширина 360–1920 px) не перевірено |
 | FR-22 | Веб-доступ | виконано | частково | частково | частково | Веб показує список подорожей і сторінку подорожі (дані, довжина й тривалість, маршрут і позначки на карті, список позначок); фото не показує. Карту веб-клієнта в браузері не перевірено. У застосунку без входу синхронізувати дані користувача не можна |
 
 Загалом не розпочато FR-03, FR-10 та FR-13.
@@ -89,7 +89,7 @@
 | FR-18 | Photos | `GET /api/trips/{tripId}/photos`, `GET …/photos/{photoId}/file`, `GET …/photos/{photoId}/thumbnail` | `PhotoReadTests`, `ImageSharpProcessorTests`, `TripPhotosControllerTests` |
 | FR-19 | Trips | `PUT /api/trips/{id}/access-level` | `TripServiceTests`, `TripAccessTests`, `TripTests`, `TripsControllerTests` |
 | FR-20 | Trips, Tracking, Markers, Photos | `GET /api/trips/shared/{shareToken}`, `GET /api/trips/{tripId}/track`, `GET /api/trips/{tripId}/track/summary`, `GET /api/trips/{tripId}/markers`, `GET /api/trips/{tripId}/photos` та файли фото | `TripAccessTests`, `TripServiceTests`, `TrackingServiceTests`, `MarkerServiceTests`, `PhotoReadTests`, `SharedTripPageTests`, `SharedTripRoutingTests`, `ApiClientSharedTripTests`, `ReferrerPolicyTests`, `TripsControllerTests`, `TripTrackControllerTests`, `TripMarkersControllerTests`, `TripPhotosControllerTests`, `EndpointAuthorizationTests` |
-| FR-21 | Administration, Identity, Trips, Photos | `GET /api/admin/users`; `PUT`, `DELETE /api/admin/users/{userId}/block`; `GET /api/admin/trips`; `PUT`, `DELETE /api/admin/trips/{tripId}/hidden`; `GET /api/admin/statistics` | `AdminUserTests`, `AdminTripTests`, `AdminStatisticsTests`, `AdminControllerTests`, `UserDirectoryTests`, `UserManagementTests`, `BlockReliabilityTests`, `TripModerationTests`, `TripModerationQueryTests`, `TripModerationConflictTests`, `PhotoStorageUsageTests`, `PhotosStorageStatisticsSourceTests` |
+| FR-21 | Administration, Identity, Trips, Photos, клієнти | `GET /api/admin/users`; `PUT`, `DELETE /api/admin/users/{userId}/block`; `GET /api/admin/trips`; `PUT`, `DELETE /api/admin/trips/{tripId}/hidden`; `GET /api/admin/statistics` | `AdminUserTests`, `AdminTripTests`, `AdminStatisticsTests`, `AdminControllerTests`, `UserDirectoryTests`, `UserManagementTests`, `BlockReliabilityTests`, `TripModerationTests`, `TripModerationQueryTests`, `TripModerationConflictTests`, `PhotoStorageUsageTests`, `PhotosStorageStatisticsSourceTests`, `ApiClientAdminTests`, `AdminUsersPageTests`, `AdminTripsPageTests`, `AdminOverviewPageTests`, `AdminRoutingTests`, `NavMenuTests`, `AdminMessagesTests`, `DisplayTextTests` |
 | FR-22 | Identity, Trips, Tracking, Markers, Photos | вхід і ендпоінти читання з FR-08, FR-18 та FR-20 | `LoginPageTests`, `TripsPageTests`, `ApiClientTests`, `BearerTokenHandlerTests`, `JwtAuthenticationStateProviderTests`, `JwtReaderTests`, `TripDetailsPageTests`, `ApiClientTripDetailsTests` |
 
 ### Чого тести не покривають
