@@ -77,15 +77,15 @@ void main() {
     expect(find.textContaining(' km'), findsNothing);
   });
 
-  testWidgets('a trip without a route says so and marks planned features', (tester) async {
+  testWidgets('a trip without a route or photos says so', (tester) async {
     await tester.pumpWidget(_host(_demoTrip(FakeApiClient.odesaId)));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('No route recorded yet'), findsOneWidget);
     expect(find.text('Markers'), findsNothing);
 
-    await tester.scrollUntilVisible(find.text('Photos'), 200);
-    expect(find.text('Coming soon'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('No photos yet'), 200);
+    expect(find.text('Coming soon'), findsNothing);
   });
 
   testWidgets('Record on map hands the trip over to the map', (tester) async {

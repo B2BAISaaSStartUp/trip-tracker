@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
 import '../auth/auth_api.dart';
 import '../auth/auth_user.dart';
 import '../auth/token_store.dart';
+import '../photos/picked_photo.dart';
 import '../tracking/track_point.dart';
 import 'api_client.dart';
 import 'api_exception.dart';
@@ -12,6 +14,7 @@ import 'route_point.dart';
 import 'route_summary.dart';
 import 'trip.dart';
 import 'trip_marker.dart';
+import 'trip_photo.dart';
 import 'upload_result.dart';
 
 /// What happened to a try to get a new pair of tokens.
@@ -24,6 +27,16 @@ enum _RefreshOutcome {
 
   /// The server could not be reached or failed: the tokens may still be good, so they are kept.
   unreachable,
+}
+
+/// A `multipart/form-data` body: plain fields and one file. Built anew for every attempt, as a sent body is used up.
+class _Form {
+  const _Form({required this.fields, required this.fileField, required this.fileName, required this.bytes});
+
+  final Map<String, String> fields;
+  final String fileField;
+  final String fileName;
+  final Uint8List bytes;
 }
 
 /// One HTTP exchange, with the access token that was sent (null when none).
@@ -146,6 +159,43 @@ class HttpApiClient implements ApiClient, AuthApi {
   }
 
   @override
+  Future<List<TripPhoto>> getPhotos(String tripId, {String? markerId}) async {
+    final result = await _send(
+      'GET',
+      '/api/trips/$tripId/photos',
+      query: markerId == null ? null : {'markerId': markerId},
+    );
+    return (result as List<dynamic>).map((item) => TripPhoto.fromJson(item as Map<String, dynamic>)).toList();
+  }
+
+  @override
+  Future<TripPhoto> uploadPhoto(String tripId, PickedPhoto photo, {String? markerId}) async {
+    final form = _Form(
+      fields: {'MarkerId': ?markerId},
+      fileField: 'File',
+      fileName: photo.name,
+      bytes: await photo.readBytes(),
+    );
+    final result = await _send('POST', '/api/trips/$tripId/photos', form: form);
+    return TripPhoto.fromJson(result as Map<String, dynamic>);
+  }
+
+  @override
+  Future<Uint8List> getPhotoBytes(String tripId, String photoId, {bool thumbnail = false}) async {
+    final response = await _exchange('GET', '/api/trips/$tripId/photos/$photoId/${thumbnail ? 'thumbnail' : 'file'}');
+    if (response.statusCode != 200) {
+      _unwrap(response);
+      throw ApiException(_messageFor(response.statusCode), statusCode: response.statusCode);
+    }
+    return response.bodyBytes;
+  }
+
+  @override
+  Future<void> deletePhoto(String tripId, String photoId) async {
+    await _send('DELETE', '/api/trips/$tripId/photos/$photoId');
+  }
+
+  @override
   Future<UploadResult> uploadTrackPoints(String tripId, List<TrackPoint> points) async {
     final result = await _send(
       'POST',
@@ -216,9 +266,21 @@ class HttpApiClient implements ApiClient, AuthApi {
     String path, {
     Map<String, String>? query,
     Object? body,
+    _Form? form,
+    bool authenticated = true,
+  }) async =>
+      _unwrap(await _exchange(method, path, query: query, body: body, form: form, authenticated: authenticated));
+
+  /// [_send] without reading the envelope: the raw response, for the calls that return a file.
+  Future<http.Response> _exchange(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    _Form? form,
     bool authenticated = true,
   }) async {
-    var attempt = await _attempt(method, path, query, body, authenticated);
+    var attempt = await _attempt(method, path, query, body, authenticated, form: form);
 
     if (authenticated && attempt.response.statusCode == 401) {
       // Another request may have refreshed the tokens while this one was on its way.
@@ -227,17 +289,17 @@ class HttpApiClient implements ApiClient, AuthApi {
           case _RefreshOutcome.refreshed:
             break;
           case _RefreshOutcome.rejected:
-            return _unwrap(attempt.response);
+            return attempt.response;
           case _RefreshOutcome.unreachable:
             throw const ApiException(_unreachableMessage);
         }
       }
 
       // The only repeat: a second 401 is final.
-      attempt = await _attempt(method, path, query, body, authenticated);
+      attempt = await _attempt(method, path, query, body, authenticated, form: form);
     }
 
-    return _unwrap(attempt.response);
+    return attempt.response;
   }
 
   Future<_Attempt> _attempt(
@@ -245,19 +307,27 @@ class HttpApiClient implements ApiClient, AuthApi {
     String path,
     Map<String, String>? query,
     Object? body,
-    bool authenticated,
-  ) async {
+    bool authenticated, {
+    _Form? form,
+  }) async {
     final uri = Uri.parse(baseUrl).replace(path: path, queryParameters: query);
-    final request = http.Request(method, uri)..headers['Accept'] = 'application/json';
+    final http.BaseRequest request;
+    if (form != null) {
+      request = http.MultipartRequest(method, uri)
+        ..fields.addAll(form.fields)
+        ..files.add(http.MultipartFile.fromBytes(form.fileField, form.bytes, filename: form.fileName));
+    } else {
+      request = http.Request(method, uri);
+      if (body != null) {
+        request.headers['Content-Type'] = 'application/json';
+        (request as http.Request).body = jsonEncode(body);
+      }
+    }
+    request.headers['Accept'] = 'application/json';
 
     final token = authenticated ? await tokenStore.readAccessToken() : null;
     if (token != null) {
       request.headers['Authorization'] = 'Bearer $token';
-    }
-
-    if (body != null) {
-      request.headers['Content-Type'] = 'application/json';
-      request.body = jsonEncode(body);
     }
 
     try {

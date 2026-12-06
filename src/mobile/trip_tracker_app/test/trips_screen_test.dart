@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trip_tracker_app/core/api/api_client.dart';
@@ -7,6 +9,8 @@ import 'package:trip_tracker_app/core/api/route_point.dart';
 import 'package:trip_tracker_app/core/api/route_summary.dart';
 import 'package:trip_tracker_app/core/api/trip.dart';
 import 'package:trip_tracker_app/core/api/trip_marker.dart';
+import 'package:trip_tracker_app/core/api/trip_photo.dart';
+import 'package:trip_tracker_app/core/photos/picked_photo.dart';
 import 'package:trip_tracker_app/core/api/upload_result.dart';
 import 'package:trip_tracker_app/core/tracking/track_point.dart';
 import 'package:trip_tracker_app/features/trips/trips_screen.dart';
@@ -51,6 +55,19 @@ class _FlakyApiClient implements ApiClient {
 
   @override
   Future<void> finishRecording(String tripId) => throw UnimplementedError();
+
+  @override
+  Future<List<TripPhoto>> getPhotos(String tripId, {String? markerId}) async => const [];
+
+  @override
+  Future<TripPhoto> uploadPhoto(String tripId, PickedPhoto photo, {String? markerId}) => throw UnimplementedError();
+
+  @override
+  Future<Uint8List> getPhotoBytes(String tripId, String photoId, {bool thumbnail = false}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> deletePhoto(String tripId, String photoId) => throw UnimplementedError();
 
   @override
   Future<List<TripMarker>> getMarkers(String tripId) async => const [];
